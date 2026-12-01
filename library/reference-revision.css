@@ -9,7 +9,29 @@ body.library-reference23 .site-header::after {content:'';position:absolute;botto
 body.library-reference23 .library7 {padding:0 3.1%;min-height:0}
 body.library-reference23 .orbit8 {height:calc(100svh - 108px);min-height:600px}
 body.library-reference23 .orbit8 .orbit-card8 {--mm12:clamp(1.05px,.17vh,1.9px);--run12:clamp(110px,10.7vw,212px);left:43%;top:61%;transform:translate3d(calc(-50% + var(--offset8)*var(--run12)),calc(-50% - var(--offset8)*9.2vh),0)}
-body.library-reference23 .year-wheel8 {top:52%;left:calc(-335px + 6.5vw)}
+/* Show the lower-right arc at the upper-left of the timeline. */
+body.library-reference23 .year-wheel8 {
+  --radius:clamp(237.5px,22.5vw,356.25px);
+  top:0;
+  left:calc(-.38 * var(--radius));
+}
+.year-wheel8 .wheel-circle8 {
+  width:calc(2 * var(--radius));
+  height:calc(2 * var(--radius));
+  left:calc(-1 * var(--radius));
+  top:calc(-1 * var(--radius));
+}
+.year-wheel8 .wheel-year8 {
+  --angle:calc(var(--angle8) + .64rad);
+  transform:translate(calc(cos(var(--angle)) * var(--radius)),calc(sin(var(--angle)) * var(--radius) - 50%));
+}
+.library-reference23 .list-row8 {
+  grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) auto;
+  column-gap:clamp(10px,1.3vw,24px);
+}
+.library-reference23 .list-row8 .list-publisher {display:block;overflow-wrap:anywhere}
+.library-reference23 .list-row8 h2 {letter-spacing:normal}
+.list-row8 .list-enter {white-space:nowrap}
 body.library-reference23 #orbit-info8 {right:1%;bottom:5%;width:240px}
 body.library-reference23 .orbit-controls8 {left:30%;right:25%;bottom:3%}
 @media(min-width:1600px){body.library-reference23 #orbit-info8{width:280px}}

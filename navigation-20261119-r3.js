@@ -5,12 +5,18 @@ function installSearchExit(dialog, shelf) {
    if (!dialog.open || dialog.hasAttribute('data-search-closing')) return;
    const close = () => HTMLDialogElement.prototype.close.call(dialog);
    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { close(); return; }
+   // Start the exit at the displayed pose, even if the entrance is still running.
    const style = getComputedStyle(dialog);
    const start = {opacity:style.opacity, transform:style.transform};
+   if (shelf) {
+     const backdropOpacity = getComputedStyle(dialog, '::backdrop').opacity;
+     dialog.style.setProperty('--search-backdrop-opacity', backdropOpacity);
+   }
    dialog.setAttribute('data-search-closing', '');
-   const exit = dialog.animate([start, {
-     opacity:0, transform:shelf ? 'translateX(100%)' : 'scale(.97)'
-   }], {duration:shelf ? 320 : 220, easing:'ease-in-out', fill:'forwards'});
+   const end = {opacity:0, transform:shelf ? 'translateX(35px)' : 'scale(.97)'};
+   const exit = dialog.animate([start, end], {
+     duration:shelf ? 500 : 220, easing:'ease-in-out', fill:'both'
+   });
    dialog.addEventListener('close', () => exit.cancel(), {once:true});
    exit.finished.then(() => { if (dialog.open) close(); }, () => {});
  };
