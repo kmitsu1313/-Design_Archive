@@ -41,3 +41,6 @@ html{scrollbar-width:none}
 
 /* The departing button no longer needs a keyboard focus indicator. */
 #detail.is-closing #close:focus { outline: none; }
+
+/* Esc can reveal a pointer-selected cover's outline during dialog focus restoration. */
+#field.pointer-detail-closing .tile:focus { outline: none; }

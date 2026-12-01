@@ -102,11 +102,13 @@ function closeDetail(){
  pendingDetail=null;
  if(dialog.open){
   dialog.classList.add('is-closing');
+  field.classList.toggle('pointer-detail-closing',dialog._pointerOpened);
   fadeCurrentDetail();
  }
 }
 function showDetail(item,button,event){
  dialog.classList.remove('is-closing');
+ field.classList.remove('pointer-detail-closing');
  if(dialog.open){
   pendingDetail=[item,button,event];
   fadeCurrentDetail();
@@ -117,7 +119,13 @@ function showDetail(item,button,event){
 }
 function renderDetail(item,button,event){
 const media=$('#detailMedia');media.replaceChildren();const img=new Image();img.draggable=false;img.src=item.originalImage||item.image;img.alt=item.title;if(item.type==='books'&&item.imageClip)img.style.clipPath=item.imageClip;media.append(img);$('#detailTitle').textContent=item.title;$('#detailType').textContent=labels[item.type]+' / '+item.category;const copy=$('#detailCopy');copy.replaceChildren();if(item.overview){if(item.overview.authors){const p=document.createElement('p');p.textContent=item.overview.authors+(item.overview.publisher?' · '+item.overview.publisher:'');copy.append(p);}for(const text of item.overview.paragraphs||[]){const p=document.createElement('p');p.textContent=text;copy.append(p);}}else{const p=document.createElement('p');p.textContent=item.category;copy.append(p);}$('#original').href=item.originalImage||item.image;if(!dialog.open)dialog.show();detailScroll.scrollTop=detailScroll.scrollLeft=0;dialog._pointerOpened=!!event?.detail;dialog._origin=button;const px=event?.clientX??space.clientWidth*.45,py=event?.clientY??space.clientHeight*.45;requestAnimationFrame(()=>{const width=dialog.offsetWidth||450,height=dialog.offsetHeight||200;dialog.style.left=Math.max(12,Math.min(px+20,space.clientWidth-width-12))+'px';dialog.style.top=Math.max(12,Math.min(py-20,space.clientHeight-height-12))+'px';dialog.style.right='auto';dialog.style.bottom='auto';});}
-$('#close').onclick=closeDetail;dialog.addEventListener('close',()=>{if(dialog._pointerOpened)dialog._origin?.blur();else dialog._origin?.focus({preventScroll:true});});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){closeDetail();return;}if(e.key==='Escape'&&!dialog.open&&mode==='category')returnSphere();if(mode!=='intro'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0);pitch+=(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'?.1:0);}});
+$('#close').onclick=closeDetail;dialog.addEventListener('close',()=>{if(dialog.open)return;
+ // A non-modal dialog may restore focus to the first cover even after switching books.
+ if(dialog._pointerOpened){
+  const focused=document.activeElement;
+  if(field.contains(focused)&&focused.matches('.tile'))focused.blur();
+ }else dialog._origin?.focus({preventScroll:true});
+ field.classList.remove('pointer-detail-closing');});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){closeDetail();return;}if(e.key==='Escape'&&!dialog.open&&mode==='category')returnSphere();if(mode!=='intro'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0);pitch+=(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'?.1:0);}});
 function remotePanSpeed(offset){const degrees=Math.abs(offset),speed=degrees<10?0:degrees<20?180:degrees<=40?450:900;return Math.sign(offset)*speed;}
 document.addEventListener('click',event=>{
  if(!dialog.open||dialog.contains(event.target))return;
