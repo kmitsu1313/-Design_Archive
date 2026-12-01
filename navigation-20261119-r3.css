@@ -23,7 +23,18 @@ html,body{max-width:100%;overflow-x:clip}#app,.library7{max-width:100%;min-width
 /* Research center content is opened from the DRC identity. */
 body.shelf-home-only>footer{display:none!important}
 #center-introduction{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#fff;color:#555b5e;overflow:hidden;box-sizing:border-box;animation:center-introduction-in .65s var(--ease7,ease) both}
-#center-introduction::backdrop{background:#fff}
+#center-introduction::backdrop{background:transparent}
+/* Keep the entrance effects available to play backwards when the dialog closes. */
+@media (prefers-reduced-motion:no-preference) {
+  #center-introduction .reveal7 { transition:none; }
+  #center-introduction .visible7 {
+    animation: center-item-opacity 1s var(--ease7) var(--delay,0ms) both,
+               center-item-rise 1.1s var(--ease7) var(--delay,0ms) both;
+  }
+}
+@keyframes center-item-opacity { from { opacity:0 } to { opacity:1 } }
+@keyframes center-item-rise { from { transform:translateY(28px) } to { transform:translateY(0) } }
+#center-introduction[data-closing] { pointer-events:none; }
 #center-introduction .introduction-scroll{height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 #center-introduction .center7{min-height:calc(100dvh - 100px);box-sizing:border-box;border-top:0;align-items:center;padding-top:180px;padding-bottom:80px}
 #center-introduction .introduction-close{position:absolute;right:3.1%;top:28px;z-index:5;width:44px;height:44px;padding:0;border:0;background:transparent;color:#50565a;font-size:32px;cursor:pointer}

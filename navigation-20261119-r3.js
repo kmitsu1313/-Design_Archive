@@ -28,12 +28,45 @@ window.openCenterIntroduction=function(fromSphere=false){
    }
    previousSpine = {height, slope};
  }
- const dismiss=()=>{if(returnToSphere){parent.postMessage({type:'drc:open-sphere'},'*');}else panel.close();};
+ const dismiss = async () => {
+   if (panel.hasAttribute('data-closing')) return;
+   panel.setAttribute('data-closing', '');
+   introductionObserver?.disconnect();
+   const sphereOrigin = returnToSphere;
+   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const entrance = panel.getAnimations({subtree:true}).filter(animation =>
+     ['center-introduction-in','center-item-opacity','center-item-rise'].includes(animation.animationName));
+   if (!reducedMotion && entrance.length) {
+     // Reverse on a common timeline so the last spine to appear leaves first.
+     const now = document.timeline.currentTime;
+     const elapsed = Math.max(...entrance.map(a => Math.min(now-a.startTime, a.effect.getComputedTiming().endTime)));
+     for (const animation of entrance) {
+       const end = animation.effect.getComputedTiming().endTime;
+       const position = Math.max(0, Math.min(now-animation.startTime, elapsed));
+       animation.effect.updateTiming({endDelay:Math.max(0,position-end)});
+       animation.currentTime = position;
+       animation.reverse();
+     }
+     if (sphereOrigin) {
+       // Crossfade to the live sphere while the dialog itself fades away.
+       const panelFade = entrance.find(a => a.animationName === 'center-introduction-in');
+       const fadeStart = panelFade ? Math.max(0, panelFade.currentTime-panelFade.effect.getTiming().duration) : 0;
+       await new Promise(resolve => setTimeout(resolve, fadeStart));
+       if (panel.open) parent.postMessage({type:'drc:open-sphere'}, '*');
+       return;
+     }
+     await Promise.allSettled(entrance.map(a => a.finished));
+   }
+   if (!panel.open) return;
+   if (sphereOrigin) parent.postMessage({type:'drc:open-sphere'}, '*');
+   else panel.close();
+ };
  panel.querySelector('.introduction-close').onclick=dismiss;
  panel.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
- panel.addEventListener('close',()=>{introductionObserver?.disconnect();returnToSphere=false;introductionTrigger?.focus();});
+ panel.addEventListener('close',()=>{panel.removeAttribute('data-closing');introductionObserver?.disconnect();returnToSphere=false;introductionTrigger?.focus();});
  panel.addEventListener('click', event => {
    const book = event.target.closest('.sculpture-book7');
+   if (panel.hasAttribute('data-closing')) { event.preventDefault(); return; }
    if (!book || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
    event.preventDefault();
    const origin = current;
