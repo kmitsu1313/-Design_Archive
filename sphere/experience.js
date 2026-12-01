@@ -41,15 +41,38 @@ window.addEventListener('drc:portal-leave',()=>{portalLeaving=true;});
 window.addEventListener('drc:portal-reset',()=>{portalLeaving=false;returnSphere();transition=0;mix=0;});
 
 const detailScroll = document.querySelector('#detail .detail-scroll');
-let fadeOut=null;
+let fadeOut=null,fadeIn=null,pendingDetail=null;
+function fadeCurrentDetail(){
+ if(fadeOut)return;
+ const finish=()=>{
+  fadeOut?.cancel();fadeOut=null;
+  const next=pendingDetail;pendingDetail=null;
+  if(!dialog.open)return;
+  if(next){
+   renderDetail(...next);
+   if(!reduced)fadeIn=dialog.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});
+  }else dialog.close();
+ };
+ const opacity=getComputedStyle(dialog).opacity;
+ fadeIn?.cancel();fadeIn=null;
+ if(reduced){finish();return;}
+ fadeOut=dialog.animate([{opacity},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'});
+ fadeOut.onfinish=finish;
+}
 function closeDetail(){
- if(!dialog.open||fadeOut)return;
- if(reduced){dialog.close();return;}
- fadeOut=dialog.animate([{opacity:getComputedStyle(dialog).opacity},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'});
- fadeOut.onfinish=()=>{dialog.close();fadeOut.cancel();fadeOut=null;};
+ pendingDetail=null;
+ if(dialog.open)fadeCurrentDetail();
 }
 function showDetail(item,button,event){
- if(fadeOut){fadeOut.cancel();fadeOut=null;}
+ if(dialog.open){
+  pendingDetail=[item,button,event];
+  fadeCurrentDetail();
+  return;
+ }
+ fadeOut?.cancel();fadeOut=null;pendingDetail=null;
+ renderDetail(item,button,event);
+}
+function renderDetail(item,button,event){
 const media=$('#detailMedia');media.replaceChildren();const img=new Image();img.draggable=false;img.src=item.originalImage||item.image;img.alt=item.title;if(item.type==='books'&&item.imageClip)img.style.clipPath=item.imageClip;media.append(img);$('#detailTitle').textContent=item.title;$('#detailType').textContent=labels[item.type]+' / '+item.category;const copy=$('#detailCopy');copy.replaceChildren();if(item.overview){if(item.overview.authors){const p=document.createElement('p');p.textContent=item.overview.authors+(item.overview.publisher?' · '+item.overview.publisher:'');copy.append(p);}for(const text of item.overview.paragraphs||[]){const p=document.createElement('p');p.textContent=text;copy.append(p);}}else{const p=document.createElement('p');p.textContent=item.category;copy.append(p);}$('#original').href=item.originalImage||item.image;if(!dialog.open)dialog.show();detailScroll.scrollTop=detailScroll.scrollLeft=0;dialog._pointerOpened=!!event?.detail;dialog._origin=button;const px=event?.clientX??space.clientWidth*.45,py=event?.clientY??space.clientHeight*.45;requestAnimationFrame(()=>{const width=dialog.offsetWidth||450,height=dialog.offsetHeight||200;dialog.style.left=Math.max(12,Math.min(px+20,space.clientWidth-width-12))+'px';dialog.style.top=Math.max(12,Math.min(py-20,space.clientHeight-height-12))+'px';dialog.style.right='auto';dialog.style.bottom='auto';});}
 $('#close').onclick=closeDetail;dialog.addEventListener('close',()=>{if(dialog._pointerOpened)dialog._origin?.blur();else dialog._origin?.focus({preventScroll:true});});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){closeDetail();return;}if(e.key==='Escape'&&!dialog.open&&mode==='category')returnSphere();if(mode!=='intro'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0);pitch+=(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'?.1:0);}});
 function remotePanSpeed(offset){const degrees=Math.abs(offset),speed=degrees<10?0:degrees<20?180:degrees<=40?450:900;return Math.sign(offset)*speed;}
@@ -84,12 +107,14 @@ items.forEach((item,i)=>{const q=item.point,dot=ax*q[0]+ay*q[1];const p=[q[0]*ct
 // V2 camera approach to stable, staggered positions on a broad curved surface.
 const slot=item.layoutIndex||0,columns=w<650?3:5,rows=Math.ceil((item.layoutCount||1)/columns);
 // Keep one cell per asset. Limit the tile height below the row pitch, even on wide screens.
-const spanX=w, rowHeight=Math.max(h*.42,Math.min(w/columns*.9,h*.45)),spanY=Math.max(h,rows*rowHeight);
-const phase=clock/1000*.009+scrollX/spanX;
+const rowHeight=Math.max(h*.42,Math.min(w/columns*.9,h*.45)),gridHeight=Math.max(h,rows*rowHeight);
+// Recycle a tile only beyond the viewport, including its hover scale and parallax.
+const maxTileWidth=Math.min(w/columns*.76,h*.37)*1.08*1.10;
+const spanX=w+maxTileWidth+48,spanY=gridHeight+maxTileWidth*1.3+48;
 const column=slot%columns,row=Math.floor(slot/columns);
 const wrap=value=>value-Math.floor(value+.5);
-const u=wrap((column+.5)/columns-.5+phase);
-const gx=u*spanX,gy=wrap((row+.5)/rows-.5+scroll/spanY+clock/1000*.0025)*spanY;
+const u=wrap((column+.5-columns/2)*w/columns/spanX+scrollX/spanX+clock/1000*.009);
+const gx=u*spanX,gy=wrap(((row+.5)/rows-.5)*gridHeight/spanY+scroll/spanY+clock/1000*.0025)*spanY;
 const depth=R*(1.6+.20*Math.pow(u*2,2)+.06*Math.sin(slot*2.3));
 if(!returning&&!intro&&mix>0){x=lerp(x,gx*depth/f,mix);y=lerp(y,gy*depth/f,mix);z=lerp(z,-depth,mix);}
 const distance=cameraZ-z,near=R*.055,projection=f/Math.max(near,distance);
