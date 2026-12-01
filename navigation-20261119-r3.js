@@ -15,6 +15,19 @@ window.openCenterIntroduction=function(fromSphere=false){
  returnToSphere=fromSphere;introductionTrigger=document.activeElement;
  let panel=document.querySelector('#center-introduction');
  if(!panel){panel=document.createElement('dialog');panel.id='center-introduction';panel.setAttribute('aria-label','关于研究中心');panel.innerHTML='<button class="introduction-close" type="button" aria-label="关闭介绍">×</button><div class="introduction-scroll">'+introductionMarkup()+document.querySelector('footer').innerHTML+'</div>';document.body.append(panel);
+ // Only converging edges need extra room, up to the shorter spine's top.
+ let previousSpine;
+ for (const spine of panel.querySelectorAll('.sculpture-book7')) {
+   const angle = parseFloat(spine.style.getPropertyValue('--tilt')) * .45;
+   const height = parseFloat(spine.style.getPropertyValue('--height'));
+   const slope = Math.tan(angle * Math.PI / 180);
+   spine.style.setProperty('--lean', angle + 'deg');
+   if (previousSpine) {
+     const overlap = Math.min(previousSpine.height, height) * (previousSpine.slope - slope);
+     spine.style.setProperty('--spine-clearance', Math.max(0, overlap) + 'cqh');
+   }
+   previousSpine = {height, slope};
+ }
  const dismiss=()=>{if(returnToSphere){parent.postMessage({type:'drc:open-sphere'},'*');}else panel.close();};
  panel.querySelector('.introduction-close').onclick=dismiss;
  panel.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
