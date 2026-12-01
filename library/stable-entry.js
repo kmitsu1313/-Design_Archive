@@ -1,10 +1,13 @@
-/* Show the final archive frame only after its template is ready. */
+/* Earlier editions install templates and handlers; paint once they are all registered. */
+window.archiveBootPending = true;
 window.finishArchiveBoot25 = function () {
-  if (window.archiveBootFinished25) return;
-  window.archiveBootFinished25 = true;
-  requestAnimationFrame(function () {
+  if (!window.archiveBootPending) return;
+  window.archiveBootPending = false;
+  try {
+    render7();
+  } finally {
     document.documentElement.classList.remove('archive-boot25');
-  });
+  }
+  parent.postMessage({type:'drc:library-ready'}, '*');
 };
-// A failed optional script must not leave the document hidden.
-window.addEventListener('load', function () { window.finishArchiveBoot25(); }, {once:true});
+window.addEventListener('load', window.finishArchiveBoot25, {once:true});

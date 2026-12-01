@@ -4,7 +4,7 @@ mesh8=function(canvas,d){
  const revision=(canvas._paintRevision||0)+1;canvas._paintRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){canvas.replaceWith(Object.assign(document.createElement('img'),{src:asset7(d),alt:d.title}));return;}
- const rect={width:canvas.clientWidth,height:canvas.clientHeight},pixelRatio=canvas.dataset.continuousFlight?Math.min(devicePixelRatio||1,1.5):Math.min((devicePixelRatio||1)*2,4);
+ const rect={width:canvas.clientWidth,height:canvas.clientHeight},pixelRatio=canvas.dataset.continuousFlight?Math.min(devicePixelRatio||1,1.5):Math.min((devicePixelRatio||1)*2,canvas.closest('.shelf-item7')?2:4);
  if(!rect.width||!rect.height)return;
  const renderWidth=Math.round(rect.width*pixelRatio),renderHeight=Math.round(rect.height*pixelRatio);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';

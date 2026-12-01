@@ -53,4 +53,4 @@ render=function(){document.body.classList.remove('read-dark');v3Render();if(curr
 // Small controls use the same quick, reversible feedback as the page transitions.
 for(const dialog of document.querySelectorAll('dialog')){const nativeClose=dialog.close.bind(dialog);dialog.close=function(value){if(!dialog.open)return;if(reduced()){nativeClose(value);return}dialog.animate([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:'translateX(-10px)'}],{duration:150,easing:'ease-out'}).onfinish=()=>nativeClose(value)}}
 const shelfMove5=selectVolume;selectVolume=function(i){if(shelfBusy)return;shelfMove5(i);const caption=$('.volume-caption');if(caption&&!reduced())caption.animate([{opacity:1},{opacity:.25,offset:.5},{opacity:1}],{duration:800})};
-render();onScroll();
+if(!window.archiveBootPending){render();onScroll();}
