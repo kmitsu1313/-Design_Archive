@@ -47,3 +47,6 @@ body > .drc-navigation{left:var(--drc-nav-right-edge,96.9vw)!important}
 
 .layout-options a{display:grid;place-items:center;width:40px;height:40px;color:inherit}
 .layout-picker:is(:hover,:focus-within) .layout-options{max-width:270px}
+
+/* Keep adjacent spine silhouettes separate even while the introduction fades in. */
+#center-introduction .sculpture-book7 { rotate: 0deg; }

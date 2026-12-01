@@ -25,21 +25,21 @@ function showPreview8(id){if(listPreview8===id)return;listPreview8=id;const d=do
 function setOrbit8(index){libraryIndex7=clamp(index,0,orbitList8.length-1);const current=orbitList8[libraryIndex7];$$('.orbit-card8').forEach((el,i)=>{const offset=i-libraryIndex7;el.style.setProperty('--offset8',offset);el.style.setProperty('--fade12',Math.max(.18,1-Math.max(0,offset)*.145));el.classList.toggle('outside12',Math.abs(offset)>5);el.classList.toggle('active',offset===0);el.style.pointerEvents=Math.abs(offset)>5?'none':'';});const years=[...new Set(orbitList8.map(d=>d.year))],yi=years.indexOf(current.year);$$('.wheel-year8').forEach((el,i)=>{const angle=(i-yi)*.40;el.style.setProperty('--angle8',angle+'rad');el.classList.toggle('active',i===yi);});$('#orbit-status8').textContent=current.year+' / '+String(libraryIndex7+1).padStart(2,'0')+' — '+orbitList8.length;$('#orbit-info8').innerHTML=`<small>${current.year} / ${current.author}</small><h3>${current.title}</h3><p>${current.subtitle}</p>`;}
 // Millimetres. A missing dimension is a model estimate, never a measured value.
 const bookSizes12 = {
- concept: {w:168,h:235,pages:403}, shanghai:{w:190,h:250,depth:23.9}, museum:{h:210,pages:246},
- wendao:{pages:272}, industry:{pages:227}, science:{pages:273}, flowers:{pages:271}, nation:{pages:247},
- minsheng:{pages:500}
+ concept:{w:168,h:235}, shanghai:{w:190,h:250,depth:23.9}, museum:{h:210},
+ science:{w:170,h:240}, // ISBN 9787504682291, catalogued as 24 × 17 cm.
+ minsheng:{frontRatio:.71} // Approximate 32-kai proportions; trim dimensions are unconfirmed.
 };
 function bookModelSize12(book) {
  const [atlasWidth,atlasHeight]=dimensions7[book.cover];
+ const spineWidth=[109,100,123,86,80,92,106,108,106,107,115,96][book.cover];
  const size=bookSizes12[book.id]||{};
  const height=size.h||250;
- return {width:size.w||Math.round(height*.9*atlasWidth/atlasHeight),height,depth:size.depth||Math.round(4+(size.pages||290)*.055),estimated:!size.w||!size.h||!size.depth};
+ return {width:size.w||height*(size.frontRatio||(atlasWidth-spineWidth)/atlasHeight),height,depth:size.depth||height*spineWidth/atlasHeight,split:spineWidth/atlasWidth,estimated:!size.w||!size.h||!size.depth};
 }
 function orbitCuboid8(book) {
- const {height,depth,estimated}=bookModelSize12(book);
- const split=[109/1140,100/1125,123/1184,86/1122,80/1110,92/1062,106/989,108/1163,106/1213,107/1215,115/1086,96/1024][book.cover], dims=dimensions7[book.cover], width=height*dims[0]*(1-split)/dims[1];
+ const {width,height,depth,split,estimated}=bookModelSize12(book);
  const faces=["front","back","spine","pages","top","bottom"];
- return '<span class="orbit-cube12" role="img" aria-label="'+esc(book.title)+'" title="'+(estimated?'模型尺寸含估算':'书目尺寸')+' · '+width+' × '+height+' × '+depth+' mm" style="--front-size:'+(100/(1-split))+'%;--spine-size:'+(100/split)+'%;--width-mm12:'+width+';--height-mm12:'+height+';--depth-mm12:'+depth+';--cover12:url('+asset7(book)+')">'+
+ return '<span class="orbit-cube12" role="img" aria-label="'+esc(book.title)+'" title="'+(estimated?'模型尺寸含估算':'书目尺寸')+' · '+Number(width.toFixed(1))+' × '+height+' × '+Number(depth.toFixed(1))+' mm" style="--front-size:'+(100/(1-split))+'%;--spine-size:'+(100/split)+'%;--width-mm12:'+width+';--height-mm12:'+height+';--depth-mm12:'+depth+';--cover12:url('+asset7(book)+')">'+
   faces.map(face=>'<span class="orbit-face12 face12-'+face+'"></span>').join("")+'</span>';
 }
 function stepOrbit8(n){setOrbit8(libraryIndex7+n);}

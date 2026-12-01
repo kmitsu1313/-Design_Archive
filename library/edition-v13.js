@@ -44,8 +44,6 @@ bind7=function(){
 render7();
 
 // Preserve the cover aspect ratio and a deterministic front-to-back order.
-const sizeBefore17=bookModelSize12;
-bookModelSize12=function(book){const size=sizeBefore17(book),[w,h]=dimensions7[book.cover];return {...size,width:size.height*w*.9/h};};
 const orbitBefore17=setOrbit8;
 setOrbit8=function(index){orbitBefore17(index);document.querySelectorAll('.orbit-card8').forEach((card,i)=>{card.style.setProperty('--order17',100-i);});};
 render7();
