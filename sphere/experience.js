@@ -34,21 +34,35 @@ items.forEach((item,i)=>{const k=i,total=n;const jitter=Math.sin(i*73.13+4.7);co
 img.alt=item.title;img.draggable=false;img.decoding='async';b.append(img);if(item.type==='books'){const pts=[...(item.imageClip||'').matchAll(/([\d.]+)%\s+([\d.]+)%/g)].map(p=>[+p[1],+p[2]]);const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const lo=pts.length?Math.min(...ys):0,hi=pts.length?Math.max(...ys):100,cx=pts.length?(Math.min(...xs)+Math.max(...xs))/2:50;img.style.height=10000/(hi-lo)+'%';img.style.transform=`translate(-${cx}%,-${(lo+hi)/2}%)`;img.style.clipPath=item.imageClip||'none';}b.addEventListener('click',event=>{if((moved&&event.detail>0)||mode==='intro'||item.placeholder)return;if(mode==='sphere')openCategory(item.type,item);else if(mode==='category'&&mix>.98)showDetail(item,b,event);});item.hovered=false;item.hoverScale=1;b.addEventListener('pointerenter',()=>{item.hovered=true;});b.addEventListener('pointerleave',()=>{item.hovered=false;$('#hoverLabel').textContent='';});b.addEventListener('focus',()=>{item.focused=true;});b.addEventListener('blur',()=>{item.focused=false;});field.append(b);item.el=b;});
 function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}function clamp(t){return Math.max(0,Math.min(1,t));}function lerp(a,b,t){return a+(b-a)*t;}
 function openCategory(type,clicked){if(dialog.open)dialog.close();if(mode==='category'&&type===selected)return;if(clicked){const group=items.filter(x=>x.type===type),cols=space.clientWidth<650?3:5;const middle=Math.floor(Math.ceil(group.length/cols)/2)*cols+Math.floor(cols/2);const occupant=group.find(x=>x.layoutIndex===Math.min(group.length-1,middle));if(occupant){const slot=clicked.layoutIndex;clicked.layoutIndex=occupant.layoutIndex;occupant.layoutIndex=slot;}}entryFocus=clicked?.render?{x:clicked.render.x,y:clicked.render.y}:{x:space.clientWidth/2,y:space.clientHeight/2};items.forEach(item=>{item.flightOrigin=item.render?{...item.render}:null;});selected=type;mode='category';from=mix;to=1;transition=performance.now();scroll=scrollTarget=scrollX=scrollXTarget=0;space.scrollTop=0;back.hidden=false;$('#category').hidden=false;$('#categoryName').textContent=labels[type];$('#count').textContent=String(data[type].length).padStart(2,'0')+' 件资料';hint.textContent='点击资料查看详情';$('#hoverLabel').textContent='';}
-function returnSphere(){if(mode==='intro')return;if(dialog.open)dialog.close();mode='sphere';from=mix;to=0;transition=performance.now();space.classList.remove('browsing');space.scrollTop=0;back.hidden=true;$('#category').hidden=true;hint.textContent='拖动旋转 · 点击资料进入分类';$('#hoverLabel').textContent='';}
+function returnSphere(){if(dialog.open)dialog.close();if(mode!=='category')return;for(const item of items)item.returnOrigin=item.render;mode='sphere';from=mix;to=0;transition=performance.now();space.classList.remove('browsing');space.scrollTop=0;back.hidden=true;$('#category').hidden=true;hint.textContent='拖动旋转 · 点击资料进入分类';$('#hoverLabel').textContent='';}
 back.addEventListener('click',returnSphere);
 window.addEventListener('drc:select-category',e=>{if(mode==='intro')mode='sphere';if(e.detail==='video'){showDetail({type:'images',title:'影像资料',category:'暂无影像资料',image:'',overview:{paragraphs:['影像资料尚未收录。']}},document.querySelector('#space'));return;}openCategory(e.detail);});
 window.addEventListener('drc:portal-leave',()=>{portalLeaving=true;});
 window.addEventListener('drc:portal-reset',()=>{portalLeaving=false;returnSphere();transition=0;mix=0;});
 
 const detailScroll = document.querySelector('#detail .detail-scroll');
-function showDetail(item,button,event){const media=$('#detailMedia');media.replaceChildren();const img=new Image();img.draggable=false;img.src=item.originalImage||item.image;img.alt=item.title;if(item.type==='books'&&item.imageClip)img.style.clipPath=item.imageClip;media.append(img);$('#detailTitle').textContent=item.title;$('#detailType').textContent=labels[item.type]+' / '+item.category;const copy=$('#detailCopy');copy.replaceChildren();if(item.overview){if(item.overview.authors){const p=document.createElement('p');p.textContent=item.overview.authors+(item.overview.publisher?' · '+item.overview.publisher:'');copy.append(p);}for(const text of item.overview.paragraphs||[]){const p=document.createElement('p');p.textContent=text;copy.append(p);}}else{const p=document.createElement('p');p.textContent=item.category;copy.append(p);}$('#original').href=item.originalImage||item.image;if(!dialog.open)dialog.show();detailScroll.scrollTop=detailScroll.scrollLeft=0;dialog._pointerOpened=!!event?.detail;dialog._origin=button;const px=event?.clientX??space.clientWidth*.45,py=event?.clientY??space.clientHeight*.45;requestAnimationFrame(()=>{const width=dialog.offsetWidth||450,height=dialog.offsetHeight||200;dialog.style.left=Math.max(12,Math.min(px+20,space.clientWidth-width-12))+'px';dialog.style.top=Math.max(12,Math.min(py-20,space.clientHeight-height-12))+'px';dialog.style.right='auto';dialog.style.bottom='auto';});}
-$('#close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(dialog._pointerOpened)dialog._origin?.blur();else dialog._origin?.focus({preventScroll:true});});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){dialog.close();return;}if(e.key==='Escape'&&!dialog.open&&mode==='category')returnSphere();if(mode!=='intro'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0);pitch+=(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'?.1:0);}});
+let fadeOut=null;
+function closeDetail(){
+ if(!dialog.open||fadeOut)return;
+ if(reduced){dialog.close();return;}
+ fadeOut=dialog.animate([{opacity:getComputedStyle(dialog).opacity},{opacity:0}],{duration:180,easing:'ease-out',fill:'forwards'});
+ fadeOut.onfinish=()=>{dialog.close();fadeOut.cancel();fadeOut=null;};
+}
+function showDetail(item,button,event){
+ if(fadeOut){fadeOut.cancel();fadeOut=null;}
+const media=$('#detailMedia');media.replaceChildren();const img=new Image();img.draggable=false;img.src=item.originalImage||item.image;img.alt=item.title;if(item.type==='books'&&item.imageClip)img.style.clipPath=item.imageClip;media.append(img);$('#detailTitle').textContent=item.title;$('#detailType').textContent=labels[item.type]+' / '+item.category;const copy=$('#detailCopy');copy.replaceChildren();if(item.overview){if(item.overview.authors){const p=document.createElement('p');p.textContent=item.overview.authors+(item.overview.publisher?' · '+item.overview.publisher:'');copy.append(p);}for(const text of item.overview.paragraphs||[]){const p=document.createElement('p');p.textContent=text;copy.append(p);}}else{const p=document.createElement('p');p.textContent=item.category;copy.append(p);}$('#original').href=item.originalImage||item.image;if(!dialog.open)dialog.show();detailScroll.scrollTop=detailScroll.scrollLeft=0;dialog._pointerOpened=!!event?.detail;dialog._origin=button;const px=event?.clientX??space.clientWidth*.45,py=event?.clientY??space.clientHeight*.45;requestAnimationFrame(()=>{const width=dialog.offsetWidth||450,height=dialog.offsetHeight||200;dialog.style.left=Math.max(12,Math.min(px+20,space.clientWidth-width-12))+'px';dialog.style.top=Math.max(12,Math.min(py-20,space.clientHeight-height-12))+'px';dialog.style.right='auto';dialog.style.bottom='auto';});}
+$('#close').onclick=closeDetail;dialog.addEventListener('close',()=>{if(dialog._pointerOpened)dialog._origin?.blur();else dialog._origin?.focus({preventScroll:true});});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){closeDetail();return;}if(e.key==='Escape'&&!dialog.open&&mode==='category')returnSphere();if(mode!=='intro'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0);pitch+=(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'?.1:0);}});
 function remotePanSpeed(offset){const degrees=Math.abs(offset),speed=degrees<10?0:degrees<20?180:degrees<=40?450:900;return Math.sign(offset)*speed;}
 let remoteContext='';
 function updateRemoteContext(){const context=dialog.open?'detail':mode;if(remoteContext===context)return;remoteContext=context;if(remote.lastAttitude)setRemoteBaseline(remote.lastAttitude);}
 window.addEventListener('drc:sphere-device-button',()=>{if(mode==='sphere'&&!dialog.open)window.dispatchEvent(new Event('drc:sphere-calibrate-request'));});
 window.addEventListener('drc:sphere-disconnected',()=>{remote.active=false;remote.lastAttitude=null;});
-window.addEventListener('pointermove',e=>{pointerX=(e.clientX/space.clientWidth-.5)*2;pointerY=(e.clientY/space.clientHeight-.5)*2;});document.documentElement.addEventListener('pointerleave',()=>{pointerX=pointerY=0;});space.addEventListener('wheel',e=>{if(mode==='category'){e.preventDefault();scrollTarget+=e.deltaY*.00075;}},{passive:false});field.addEventListener('dragstart',e=>e.preventDefault());space.addEventListener('pointerdown',e=>{moved=false;if(!e.isPrimary||e.button!==0||mode==='intro'||dialog.open)return;drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};space.classList.add('dragging');});window.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;if(mode==='category')scrollTarget-=dy*.003;yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));drag.x=e.clientX;drag.y=e.clientY;});function end(){drag=null;space.classList.remove('dragging');}window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
+window.addEventListener('pointermove',e=>{pointerX=(e.clientX/space.clientWidth-.5)*2;pointerY=(e.clientY/space.clientHeight-.5)*2;});document.documentElement.addEventListener('pointerleave',()=>{pointerX=pointerY=0;});space.addEventListener('wheel',e=>{if(mode==='category'){e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?space.clientHeight:1;
+ scrollTarget-=e.deltaY*unit;scrollXTarget-=e.deltaX*unit;}},{passive:false});field.addEventListener('dragstart',e=>e.preventDefault());space.addEventListener('pointerdown',e=>{moved=false;if(!e.isPrimary||e.button!==0||mode==='intro'||dialog.open)return;drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};space.classList.add('dragging');});window.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;if(mode==='category'){
+ scrollXTarget+=dx;scrollTarget+=dy;
+}else{
+ yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));
+}drag.x=e.clientX;drag.y=e.clientY;});function end(){drag=null;space.classList.remove('dragging');}window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
 function frame(now){requestAnimationFrame(frame);if(!ready||document.hidden||portalLeaving)return;
 if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),mob=w<650,camEnd=mob?1.5:3.15,R=M*.72,f=M*1.065,seconds=(now-start)/1000;
 const remoteFresh=remote.active&&now-remote.lastAt<=500;if(remote.active&&!remoteFresh){remote.active=false;remote.lastAttitude=null;}if(!reduced&&!dialog.open&&!drag)clock+=dt;
@@ -60,23 +74,24 @@ const portal=document.querySelector('#archiveNext');if(portal)portal.hidden=mode
 const intro=mode==='intro',burst=intro?ease(clamp((seconds-1.3)/1.15)):1;
 // Camera retreat and centre-axis rotation happen together during sphere formation.
 const travel=intro?ease(clamp((seconds-2.75)/3.3)):1;
-const cameraZ=intro?R*lerp(1.85,camEnd,travel):camEnd*R*(1-mix);
+const returning=mode==='sphere'&&transition&&from>0;
+const cameraZ=intro?R*lerp(1.85,camEnd,travel):camEnd*R*(returning?1:1-mix);
 // 240 degrees around an axis tilted 40 degrees through the sphere centre.
 const turn=(reduced?1:ease(clamp((seconds-2.35)/3.7)))*Math.PI*4/3;
 const ax=Math.sin(40*Math.PI/180),ay=Math.cos(40*Math.PI/180),ct=Math.cos(turn),st=Math.sin(turn);
-const viewPitch=pitch+scroll*(intro?0:mix);const cy=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(viewPitch),sp=Math.sin(viewPitch);
+const viewPitch=pitch;const cy=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(viewPitch),sp=Math.sin(viewPitch);
 items.forEach((item,i)=>{const q=item.point,dot=ax*q[0]+ay*q[1];const p=[q[0]*ct+ay*q[2]*st+ax*dot*(1-ct),q[1]*ct-ax*q[2]*st+ay*dot*(1-ct),q[2]*ct+(ax*q[1]-ay*q[0])*st];let x=(p[0]*cy+p[2]*sn)*R,z=(-p[0]*sn+p[2]*cy)*R,y=p[1]*R;const yy=y*cp-z*sp;z=y*sp+z*cp;y=yy;
 // V2 camera approach to stable, staggered positions on a broad curved surface.
 const slot=item.layoutIndex||0,columns=w<650?3:5,rows=Math.ceil((item.layoutCount||1)/columns);
 // Keep one cell per asset. Limit the tile height below the row pitch, even on wide screens.
 const spanX=w, rowHeight=Math.max(h*.42,Math.min(w/columns*.9,h*.45)),spanY=Math.max(h,rows*rowHeight);
-const phase=clock/1000*.009+scrollX*.28;
+const phase=clock/1000*.009+scrollX/spanX;
 const column=slot%columns,row=Math.floor(slot/columns);
 const wrap=value=>value-Math.floor(value+.5);
 const u=wrap((column+.5)/columns-.5+phase);
-const gx=u*spanX,gy=wrap((row+.5)/rows-.5+scroll*.22+clock/1000*.0025)*spanY;
+const gx=u*spanX,gy=wrap((row+.5)/rows-.5+scroll/spanY+clock/1000*.0025)*spanY;
 const depth=R*(1.6+.20*Math.pow(u*2,2)+.06*Math.sin(slot*2.3));
-if(!intro&&mix>0){x=lerp(x,gx*depth/f,mix);y=lerp(y,gy*depth/f,mix);z=lerp(z,-depth,mix);}
+if(!returning&&!intro&&mix>0){x=lerp(x,gx*depth/f,mix);y=lerp(y,gy*depth/f,mix);z=lerp(z,-depth,mix);}
 const distance=cameraZ-z,near=R*.055,projection=f/Math.max(near,distance);
 let sx=w/2+x*projection,sy=h/2+y*projection;
 // Constant world sizes after the opening burst; perspective alone changes their apparent size.
@@ -89,7 +104,12 @@ sx=lerp(stackX,sx,burst);sy=lerp(stackY,sy,burst);size=lerp(stackSize*(.7+.3*rev
 const strength=.65+Math.min(2,projection)*.35;sx-=parallaxX*12*strength;sy-=parallaxY*9*strength;
 // A single rotating zoom carries the sphere into the collection.
 // Existing selected items remain in the flow; only other types move out of view.
-if(!intro&&mix>0){
+if(returning&&item.returnOrigin){
+ // Blend from the last displayed collection frame into the live, draggable sphere.
+ const origin=item.returnOrigin,remaining=mix/from;
+ sx=lerp(sx,origin.x,remaining);sy=lerp(sy,origin.y,remaining);
+ size=lerp(size,origin.size,remaining);opacity=lerp(opacity,origin.opacity,remaining);
+}else if(!intro&&mix>0){
  const origin=item.flightOrigin||{x:w/2,y:h/2,size:M*.1,opacity:1};
  const targetX=w/2+gx-parallaxX*12,targetY=h/2+gy-parallaxY*9;
  const targetSize=Math.min(w/columns*.76,h*(item.type==='images'?.37:item.type==='documents'?.25:.29))*(.88+.20*(.5+.5*Math.sin(slot*8.3)));
