@@ -44,3 +44,24 @@ html{scrollbar-width:none}
 
 /* Esc can reveal a pointer-selected cover's outline during dialog focus restoration. */
 #field.pointer-detail-closing .tile:focus { outline: none; }
+
+/* Center the book front at its native aspect ratio and crop the atlas spine. */
+.tile.book:has(.flat-cover-frame), #detailMedia:has(.flat-cover-frame) {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.flat-cover-frame {
+  position: relative;
+  overflow: hidden;
+  width: min(100cqw, calc(100cqh * var(--front-aspect)));
+  aspect-ratio: var(--front-aspect);
+  pointer-events: none;
+}
+.tile.book .flat-cover-frame img, #detailMedia .flat-cover-frame img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  max-width: none;
+  height: 100%;
+  object-fit: fill;
+}
