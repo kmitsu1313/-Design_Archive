@@ -3,7 +3,10 @@ const $=s=>document.querySelector(s),space=$('#space'),field=$('#field'),back=$(
 const labels={documents:'文献',images:'图片与物品',books:'图书'},data={documents:ResourceImageData.documents,images:[...new Map(ResourceImageData.images.map(x=>[x.image,x])).values()],books:BookCoverData};
 const introImages = [];
 // The opening choreography is authored on a 6.05-second timeline.
-const introPlaybackRate=2,categoryEntryMs=1500,sphereReturnMs=2900;
+// 开屏按原来的动作比例播放；分类进入与返回共用转场时长。
+const introDurationMs=5000, categoryTransitionMs=2000;
+// 分类平移的时间常数（毫秒）：鼠标拖动和滚轮共用，越小越跟手。
+const panSmoothingMs=180;
 function thumbnail(src) {
  const filename = src.split('/').pop().replace(/\.[^.]+$/, '.webp');
  return 'assets/thumbnails/' + filename;
@@ -129,10 +132,10 @@ window.addEventListener('pointermove',e=>{pointerX=(e.clientX/space.clientWidth-
   closeDetail();
   space.setPointerCapture(e.pointerId);
  }
- if(mode==='category'){scrollTarget=scroll;scrollXTarget=scrollX;}
+
  drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};space.classList.add('dragging');});window.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;if(mode==='category'){
- scrollX+=dx;scroll+=dy;
- scrollXTarget=scrollX;scrollTarget=scroll;
+ scrollXTarget+=dx;scrollTarget+=dy;
+
 }else{
  yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));
 }drag.x=e.clientX;drag.y=e.clientY;});function end(){drag=null;space.classList.remove('dragging');}window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
@@ -185,14 +188,15 @@ dialog.addEventListener('close',wake);
 function frame(now){
  queued=false;if(!ready||document.hidden||portalLeaving)return;
  settling=false;
-if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),mob=w<650,camEnd=mob?1.5:3.15,R=M*.72,f=M*1.065,introTime=(now-start)*introPlaybackRate/1000;
+if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),mob=w<650,camEnd=mob?1.5:3.15,R=M*.72,f=M*1.065,introTime=(now-start)*6.05/introDurationMs;
 const remoteFresh=remote.active&&now-remote.lastAt<=500;if(remote.active&&!remoteFresh){remote.active=false;remote.lastAttitude=null;}if(!reduced&&!dialog.open&&!drag)clock+=dt;
 const smooth=1-Math.exp(-dt/180);
-if(!(drag&&mode==='category')){parallaxX+=(pointerX-parallaxX)*smooth;parallaxY+=(pointerY-parallaxY)*smooth;}
-scroll+=(scrollTarget-scroll)*smooth;scrollX+=(scrollXTarget-scrollX)*smooth;
+parallaxX+=(pointerX-parallaxX)*smooth;parallaxY+=(pointerY-parallaxY)*smooth;
+const panFollow=1-Math.exp(-dt/panSmoothingMs);
+scroll+=(scrollTarget-scroll)*panFollow;scrollX+=(scrollXTarget-scrollX)*panFollow;
 if(mode==='intro'&&(introTime>=6.05||reduced))mode='sphere';if(remoteFresh&&!remote.calibrating&&!drag&&!dialog.open&&mode==='sphere'&&remote.lastAttitude){yaw+=remoteAngularSpeed(shortestAngle(remote.lastAttitude.r-remote.deviceYaw))*dt/1000;pitch+=remoteAngularSpeed(shortestAngle(remote.lastAttitude.p-remote.devicePitch))*dt/1000;}if(!drag&&!reduced&&!dialog.open&&!transition&&(mode==='sphere'||mode==='intro')&&!remoteFresh&&!remote.calibrating)yaw+=dt*.000025*ease(clamp((introTime-5.5)/.55));
 if(remoteFresh&&!remote.calibrating&&!drag&&dialog.open&&remote.lastAttitude){const xSpeed=remotePanSpeed(shortestAngle(remote.lastAttitude.r-remote.deviceYaw)),ySpeed=remotePanSpeed(shortestAngle(remote.lastAttitude.p-remote.devicePitch));if(detailScroll.scrollWidth>detailScroll.clientWidth)detailScroll.scrollLeft+=xSpeed*dt/1000;detailScroll.scrollTop+=ySpeed*dt/1000;}
-if(transition){const t=clamp((now-transition)/(reduced?1:to===1?categoryEntryMs:sphereReturnMs));mix=lerp(from,to,ease(t));if(t===1)transition=0;}
+if(transition){const t=clamp((now-transition)/(reduced?1:categoryTransitionMs));mix=lerp(from,to,ease(t));if(t===1)transition=0;}
 const hidePortal=mode!=='category'||selected!=='books'||mix<.995;
 if(portal&&portal.hidden!==hidePortal)portal.hidden=hidePortal;
 const stable=mode==='category'&&mix===1&&!transition;
@@ -267,7 +271,7 @@ drawTile(item,sx,sy,size,opacity,intro&&burst===0?R*(3.2-item.introRank*.006):di
 });
 }
 updateOrder(batch);
-const parallaxPending=drag&&mode==='category'?0:Math.abs(pointerX-parallaxX)+Math.abs(pointerY-parallaxY);
+const parallaxPending=Math.abs(pointerX-parallaxX)+Math.abs(pointerY-parallaxY);
 const smoothing=parallaxPending+Math.abs(scroll-scrollTarget)+Math.abs(scrollX-scrollXTarget);
 if((!reduced&&!dialog.open&&!drag)||mode==='intro'||transition||(!reduced&&introTime<6.05)||remoteFresh||settling||smoothing>1e-5)wake();
 else parked=true;
