@@ -17,7 +17,7 @@ const introImages = [];
 // 开屏按原来的动作比例播放；分类进入与返回共用转场时长。
 const introDurationMs=5000, categoryTransitionMs=2000;
 // 分类平移的时间常数（毫秒）：鼠标拖动和滚轮共用，越小越跟手。
-const panSmoothingMs=180;
+const panSmoothingMs=150;
 function thumbnail(src) {
  const filename = src.split('/').pop().replace(/\.[^.]+$/, '.webp');
  return 'assets/thumbnails/' + filename;
