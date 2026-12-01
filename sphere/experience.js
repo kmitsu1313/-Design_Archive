@@ -33,7 +33,41 @@ items.forEach((item,i)=>{const k=i,total=n;const jitter=Math.sin(i*73.13+4.7);co
 }
 img.alt=item.title;img.draggable=false;img.decoding='async';b.append(img);if(item.type==='books'){const pts=[...(item.imageClip||'').matchAll(/([\d.]+)%\s+([\d.]+)%/g)].map(p=>[+p[1],+p[2]]);const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const lo=pts.length?Math.min(...ys):0,hi=pts.length?Math.max(...ys):100,cx=pts.length?(Math.min(...xs)+Math.max(...xs))/2:50;img.style.height=10000/(hi-lo)+'%';img.style.transform=`translate(-${cx}%,-${(lo+hi)/2}%)`;img.style.clipPath=item.imageClip||'none';}b.addEventListener('click',event=>{if((moved&&event.detail>0)||mode==='intro'||item.placeholder)return;if(mode==='sphere')openCategory(item.type,item);else if(mode==='category'&&mix>.98)showDetail(item,b,event);});item.hovered=false;item.hoverScale=1;b.addEventListener('pointerenter',()=>{item.hovered=true;});b.addEventListener('pointerleave',()=>{item.hovered=false;$('#hoverLabel').textContent='';});b.addEventListener('focus',()=>{item.focused=true;});b.addEventListener('blur',()=>{item.focused=false;});field.append(b);item.el=b;});
 function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}function clamp(t){return Math.max(0,Math.min(1,t));}function lerp(a,b,t){return a+(b-a)*t;}
-function openCategory(type,clicked){if(dialog.open)dialog.close();if(mode==='category'&&type===selected)return;if(clicked){const group=items.filter(x=>x.type===type),cols=space.clientWidth<650?3:5;const middle=Math.floor(Math.ceil(group.length/cols)/2)*cols+Math.floor(cols/2);const occupant=group.find(x=>x.layoutIndex===Math.min(group.length-1,middle));if(occupant){const slot=clicked.layoutIndex;clicked.layoutIndex=occupant.layoutIndex;occupant.layoutIndex=slot;}}entryFocus=clicked?.render?{x:clicked.render.x,y:clicked.render.y}:{x:space.clientWidth/2,y:space.clientHeight/2};items.forEach(item=>{item.flightOrigin=item.render?{...item.render}:null;});selected=type;mode='category';from=mix;to=1;transition=performance.now();scroll=scrollTarget=scrollX=scrollXTarget=0;space.scrollTop=0;back.hidden=false;$('#category').hidden=false;$('#categoryName').textContent=labels[type];$('#count').textContent=String(data[type].length).padStart(2,'0')+' 件资料';hint.textContent='点击资料查看详情';$('#hoverLabel').textContent='';}
+// Sample the whole repeating surface. Screen-space distances include the wrap seam.
+const scatterLayouts=new Map();
+function scatterLayout(type,w,h){
+ const cached=scatterLayouts.get(type);
+ if(cached&&cached.w===w&&cached.h===h)return cached;
+ const count=data[type].length,aspect=type==='images'?.9:1.3;
+ const size=Math.min(w*(w<650?.25:.14),h*(type==='documents'?.19:.245));
+ const extent=size*1.12*1.1;
+ const width=w+extent+48;
+ const height=Math.max(h+extent*aspect+48,count*size*size*aspect*2.7/width);
+ let seed=type.charCodeAt(0)*193+count;
+ function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+ const points=[];
+ for(let i=0;i<count;i++){
+  const tileSize=size*(.72+random()*.4);
+  let best,score=-1;
+  for(let trial=0;trial<64;trial++){
+   const x=i?(random()-.5)*width:0,y=i?(random()-.5)*height:0;
+   let clearance=Infinity;
+   for(const other of points){
+    const dx=Math.abs(x-other.x),dy=Math.abs(y-other.y),gap=(tileSize+other.size)*.55;
+    const freeX=Math.min(dx,width-dx)-gap,freeY=Math.min(dy,height-dy)-gap*aspect;
+    const distance=Math.max(freeX,freeY)<0?Math.max(freeX,freeY):Math.hypot(Math.max(0,freeX),Math.max(0,freeY));
+    clearance=Math.min(clearance,distance);
+   }
+   if(clearance>score||!best){best={x,y,size:tileSize};score=clearance;}
+   if(i===0)break;
+  }
+  points.push(best);
+ }
+ const layout={w,h,width,height,points};
+ scatterLayouts.set(type,layout);
+ return layout;
+}
+function openCategory(type,clicked){if(dialog.open)dialog.close();if(mode==='category'&&type===selected)return;if(clicked){const occupant=items.find(x=>x.type===type&&x.layoutIndex===0);if(occupant){const slot=clicked.layoutIndex;clicked.layoutIndex=occupant.layoutIndex;occupant.layoutIndex=slot;}}entryFocus=clicked?.render?{x:clicked.render.x,y:clicked.render.y}:{x:space.clientWidth/2,y:space.clientHeight/2};items.forEach(item=>{item.flightOrigin=item.render?{...item.render}:null;});selected=type;mode='category';from=mix;to=1;transition=performance.now();scroll=scrollTarget=scrollX=scrollXTarget=0;space.scrollTop=0;back.hidden=false;$('#category').hidden=false;$('#categoryName').textContent=labels[type];$('#count').textContent=String(data[type].length).padStart(2,'0')+' 件资料';hint.textContent='点击资料查看详情';$('#hoverLabel').textContent='';}
 function returnSphere(){if(dialog.open)dialog.close();if(mode!=='category')return;for(const item of items)item.returnOrigin=item.render;mode='sphere';from=mix;to=0;transition=performance.now();space.classList.remove('browsing');space.scrollTop=0;back.hidden=true;$('#category').hidden=true;hint.textContent='拖动旋转 · 点击资料进入分类';$('#hoverLabel').textContent='';}
 back.addEventListener('click',returnSphere);
 window.addEventListener('drc:select-category',e=>{if(mode==='intro')mode='sphere';if(e.detail==='video'){showDetail({type:'images',title:'影像资料',category:'暂无影像资料',image:'',overview:{paragraphs:['影像资料尚未收录。']}},document.querySelector('#space'));return;}openCategory(e.detail);});
@@ -76,6 +110,12 @@ function renderDetail(item,button,event){
 const media=$('#detailMedia');media.replaceChildren();const img=new Image();img.draggable=false;img.src=item.originalImage||item.image;img.alt=item.title;if(item.type==='books'&&item.imageClip)img.style.clipPath=item.imageClip;media.append(img);$('#detailTitle').textContent=item.title;$('#detailType').textContent=labels[item.type]+' / '+item.category;const copy=$('#detailCopy');copy.replaceChildren();if(item.overview){if(item.overview.authors){const p=document.createElement('p');p.textContent=item.overview.authors+(item.overview.publisher?' · '+item.overview.publisher:'');copy.append(p);}for(const text of item.overview.paragraphs||[]){const p=document.createElement('p');p.textContent=text;copy.append(p);}}else{const p=document.createElement('p');p.textContent=item.category;copy.append(p);}$('#original').href=item.originalImage||item.image;if(!dialog.open)dialog.show();detailScroll.scrollTop=detailScroll.scrollLeft=0;dialog._pointerOpened=!!event?.detail;dialog._origin=button;const px=event?.clientX??space.clientWidth*.45,py=event?.clientY??space.clientHeight*.45;requestAnimationFrame(()=>{const width=dialog.offsetWidth||450,height=dialog.offsetHeight||200;dialog.style.left=Math.max(12,Math.min(px+20,space.clientWidth-width-12))+'px';dialog.style.top=Math.max(12,Math.min(py-20,space.clientHeight-height-12))+'px';dialog.style.right='auto';dialog.style.bottom='auto';});}
 $('#close').onclick=closeDetail;dialog.addEventListener('close',()=>{if(dialog._pointerOpened)dialog._origin?.blur();else dialog._origin?.focus({preventScroll:true});});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.open){closeDetail();return;}if(e.key==='Escape'&&!dialog.open&&mode==='category')returnSphere();if(mode!=='intro'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw+=(e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0);pitch+=(e.key==='ArrowUp'?-.1:e.key==='ArrowDown'?.1:0);}});
 function remotePanSpeed(offset){const degrees=Math.abs(offset),speed=degrees<10?0:degrees<20?180:degrees<=40?450:900;return Math.sign(offset)*speed;}
+document.addEventListener('click',event=>{
+ if(!dialog.open||dialog.contains(event.target))return;
+ // Tiles switch the current card; the video entry opens its own card.
+ if(event.target.closest('.tile, [data-category="video"]'))return;
+ closeDetail();
+});
 let remoteContext='';
 function updateRemoteContext(){const context=dialog.open?'detail':mode;if(remoteContext===context)return;remoteContext=context;if(remote.lastAttitude)setRemoteBaseline(remote.lastAttitude);}
 window.addEventListener('drc:sphere-device-button',()=>{if(mode==='sphere'&&!dialog.open)window.dispatchEvent(new Event('drc:sphere-calibrate-request'));});
@@ -105,22 +145,16 @@ const ax=Math.sin(40*Math.PI/180),ay=Math.cos(40*Math.PI/180),ct=Math.cos(turn),
 const viewPitch=pitch;const cy=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(viewPitch),sp=Math.sin(viewPitch);
 items.forEach((item,i)=>{const q=item.point,dot=ax*q[0]+ay*q[1];const p=[q[0]*ct+ay*q[2]*st+ax*dot*(1-ct),q[1]*ct-ax*q[2]*st+ay*dot*(1-ct),q[2]*ct+(ax*q[1]-ay*q[0])*st];let x=(p[0]*cy+p[2]*sn)*R,z=(-p[0]*sn+p[2]*cy)*R,y=p[1]*R;const yy=y*cp-z*sp;z=y*sp+z*cp;y=yy;
 // V2 camera approach to stable, staggered positions on a broad curved surface.
-const slot=item.layoutIndex||0,columns=w<650?3:5,rows=Math.ceil((item.layoutCount||1)/columns);
-// Keep one cell per asset. Limit the tile height below the row pitch, even on wide screens.
-const rowHeight=Math.max(h*.42,Math.min(w/columns*.9,h*.45)),gridHeight=Math.max(h,rows*rowHeight);
-// Recycle a tile only beyond the viewport, including its hover scale and parallax.
-const maxTileWidth=Math.min(w/columns*.76,h*.37)*1.08*1.10;
-const spanX=w+maxTileWidth+48,spanY=gridHeight+maxTileWidth*1.3+48;
-const column=slot%columns,row=Math.floor(slot/columns);
+const slot=item.layoutIndex,layout=scatterLayout(item.type,w,h),point=layout.points[slot];
 const wrap=value=>value-Math.floor(value+.5);
-const u=wrap((column+.5-columns/2)*w/columns/spanX+scrollX/spanX+clock/1000*.009);
-const gx=u*spanX,gy=wrap(((row+.5)/rows-.5)*gridHeight/spanY+scroll/spanY+clock/1000*.0025)*spanY;
+const u=wrap((point.x+scrollX)/layout.width+clock/1000*.009);
+const gx=u*layout.width,gy=wrap((point.y+scroll)/layout.height+clock/1000*.0025)*layout.height;
 const depth=R*(1.6+.20*Math.pow(u*2,2)+.06*Math.sin(slot*2.3));
 if(!returning&&!intro&&mix>0){x=lerp(x,gx*depth/f,mix);y=lerp(y,gy*depth/f,mix);z=lerp(z,-depth,mix);}
 const distance=cameraZ-z,near=R*.055,projection=f/Math.max(near,distance);
 let sx=w/2+x*projection,sy=h/2+y*projection;
 // Constant world sizes after the opening burst; perspective alone changes their apparent size.
-const worldSize=M*.23*.7*(.91+.16*(.5+.5*Math.sin(i*19.1)));let size=lerp(worldSize,Math.min(w/columns*.76,h*(item.type==='images'?.37:item.type==='documents'?.25:.29))*(.88+.20*(.5+.5*Math.sin(slot*8.3)))*depth/f,intro?0:mix)*projection,opacity=clamp((distance-near)/(R*.12));
+const worldSize=M*.23*.7*(.91+.16*(.5+.5*Math.sin(i*19.1)));let size=lerp(worldSize,point.size*depth/f,intro?0:mix)*projection,opacity=clamp((distance-near)/(R*.12));
 const active=item.type===selected;
 if(intro){const rank=item.introRank,reveal=rank<0?ease(clamp((seconds-1.6)/.6)):ease(clamp((seconds-rank*.125)/.15));const stackSize=M*.19,stackX=w/2+Math.sin(Math.max(0,rank)*2.3)*7,stackY=h/2+Math.cos(Math.max(0,rank)*2.3)*5;
 // The burst establishes the shell once; it never becomes a flat gallery.
@@ -137,7 +171,7 @@ if(returning&&item.returnOrigin){
 }else if(!intro&&mix>0){
  const origin=item.flightOrigin||{x:w/2,y:h/2,size:M*.1,opacity:1};
  const targetX=w/2+gx-parallaxX*12,targetY=h/2+gy-parallaxY*9;
- const targetSize=Math.min(w/columns*.76,h*(item.type==='images'?.37:item.type==='documents'?.25:.29))*(.88+.20*(.5+.5*Math.sin(slot*8.3)));
+ const targetSize=point.size;
  const angle=mix*.72,c=Math.cos(angle),s=Math.sin(angle);
  const dx=origin.x-entryFocus.x,dy=origin.y-entryFocus.y;
  const pivotX=lerp(entryFocus.x,w/2,mix),pivotY=lerp(entryFocus.y,h/2,mix);
