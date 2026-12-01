@@ -121,7 +121,13 @@ function updateRemoteContext(){const context=dialog.open?'detail':mode;if(remote
 window.addEventListener('drc:sphere-device-button',()=>{if(mode==='sphere'&&!dialog.open)window.dispatchEvent(new Event('drc:sphere-calibrate-request'));});
 window.addEventListener('drc:sphere-disconnected',()=>{remote.active=false;remote.lastAttitude=null;});
 window.addEventListener('pointermove',e=>{pointerX=(e.clientX/space.clientWidth-.5)*2;pointerY=(e.clientY/space.clientHeight-.5)*2;});document.documentElement.addEventListener('pointerleave',()=>{pointerX=pointerY=0;});space.addEventListener('wheel',e=>{if(mode==='category'){e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?space.clientHeight:1;
- scrollTarget-=e.deltaY*unit;scrollXTarget-=e.deltaX*unit;}},{passive:false});field.addEventListener('dragstart',e=>e.preventDefault());space.addEventListener('pointerdown',e=>{moved=false;if(!e.isPrimary||e.button!==0||mode==='intro'||dialog.open)return;drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};space.classList.add('dragging');});window.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;if(mode==='category'){
+ scrollTarget-=e.deltaY*unit;scrollXTarget-=e.deltaX*unit;}},{passive:false});field.addEventListener('dragstart',e=>e.preventDefault());space.addEventListener('pointerdown',e=>{moved=false;if(!e.isPrimary||e.button!==0||mode==='intro')return;
+ if(dialog.open){
+  if(e.target.closest('.tile'))return;
+  closeDetail();
+  space.setPointerCapture(e.pointerId);
+ }
+ drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};space.classList.add('dragging');});window.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;if(mode==='category'){
  scrollXTarget+=dx;scrollTarget+=dy;
 }else{
  yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));
