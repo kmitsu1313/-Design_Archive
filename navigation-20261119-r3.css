@@ -70,3 +70,15 @@ body > .drc-navigation{left:var(--drc-nav-right-edge,96.9vw)!important}
   rotate: var(--lean);
   margin: 0 0 0 var(--spine-clearance, 0px);
 }
+
+/* Clear the backdrop before removing the modal from the top layer. */
+:is(#sphere-search, #search-dialog.cross-search9)[data-search-closing] {
+  pointer-events:none;
+}
+:is(#sphere-search, #search-dialog.cross-search9)[data-search-closing]::backdrop {
+  background-color:transparent;
+  -webkit-backdrop-filter:blur(0);
+  backdrop-filter:blur(0);
+  transition:background-color 180ms ease-out, backdrop-filter 180ms ease-out,
+             -webkit-backdrop-filter 180ms ease-out;
+}
