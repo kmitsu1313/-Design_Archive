@@ -43,6 +43,6 @@ $('.wordmark').innerHTML='文献资料库 <small>DESIGN ARCHIVE</small>';
 $('.site-header nav').innerHTML='<a href="#home">选阅</a><a href="#search">资料</a><a href="#cases">案例</a><a href="#shelf">阅览台</a>';
 $('#search-title').textContent='检索资料';$('#save-title').textContent='保存阅读位置';
 $('footer').innerHTML='<div class="quiet-footer"><span>文献资料库 <small>DESIGN ARCHIVE</small></span><span>交互原型 / 正文与手稿以灰块示意</span><a href="#search">资料索引 ↗</a></div>';
-render();onScroll();
+if(!window.archiveBootPending){render();onScroll();}
 
 
