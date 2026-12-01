@@ -132,14 +132,77 @@ window.addEventListener('pointermove',e=>{pointerX=(e.clientX/space.clientWidth-
 }else{
  yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));
 }drag.x=e.clientX;drag.y=e.clientY;});function end(){drag=null;space.classList.remove('dragging');}window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
-function frame(now){requestAnimationFrame(frame);if(!ready||document.hidden||portalLeaving)return;
+const groups=Object.fromEntries(Object.keys(data).map(type=>[type,items.filter(item=>item.type===type)]));
+const portal=$('#archiveNext'),ax=Math.sin(40*Math.PI/180),ay=Math.cos(40*Math.PI/180);
+function tiltPoint(q,ct,st){
+ const dot=ax*q[0]+ay*q[1];
+ return [q[0]*ct+ay*q[2]*st+ax*dot*(1-ct),q[1]*ct-ax*q[2]*st+ay*dot*(1-ct),q[2]*ct+(ax*q[1]-ay*q[0])*st];
+}
+items.forEach((item,i)=>{
+ item.restPoint=tiltPoint(item.point,Math.cos(Math.PI*4/3),Math.sin(Math.PI*4/3));
+ item.worldScale=.23*.7*(.91+.16*(.5+.5*Math.sin(i*19.1)));
+});
+const wrap=value=>value-Math.floor(value+.5);
+function drawTile(item,sx,sy,size,opacity,depth,w,h,dt,intro,burst){
+ item.render={x:sx,y:sy,size,opacity};
+ const edge=clamp(Math.min(sx/(w*.14),(w-sx)/(w*.14),sy/(h*.16),(h-sy)/(h*.16)));
+ opacity*=lerp(1,.90+.10*ease(edge),intro?burst:1);
+ const hover=mode==='category'&&mix>.995&&!drag&&(item.hovered||item.focused)?1.10:1;
+ item.hoverScale+=(hover-item.hoverScale)*(reduced?1:1-Math.exp(-dt/90));
+ if(Math.abs(hover-item.hoverScale)>1e-6)settling=true;
+ size*=item.hoverScale;
+ const b=item.el,bh=size*(item.type==='images'?.9:1.3);
+ const visible=opacity>.01&&sx+size/2>0&&sx-size/2<w&&sy+bh/2>0&&sy-bh/2<h;
+ const interactive=visible&&!intro&&!item.placeholder&&(mix<=.3||item.type===selected);
+ if(item.visible!==visible){b.style.visibility=visible?'visible':'hidden';item.visible=visible;}
+ if(item.interactive!==interactive){b.tabIndex=interactive?0:-1;b.style.pointerEvents=interactive?'':'none';item.interactive=interactive;}
+ if(opacity>.01){
+  b.style.transform='translate('+(sx-size/2)+'px,'+(sy-bh/2)+'px) scale('+(size/200)+')';
+  if(item.opacity!==opacity){b.style.opacity=opacity;item.opacity=opacity;}
+ }
+ item.depthKey=Math.round((10000-depth)*1000);
+}
+function updateOrder(batch){
+ // Stable sort preserves DOM order at equal depth, including the opening stack.
+ const ordered=batch.filter(item=>item.visible).sort((a,b)=>a.depthKey-b.depthKey);
+ ordered.forEach((item,rank)=>{
+  if(item.rank!==rank){item.el.style.zIndex=String(rank);item.rank=rank;}
+ });
+}
+let stableType=null,stableWidth=0,stableHeight=0,queued=false,settling=false,parked=false;
+function wake(){
+ if(!queued&&ready&&!document.hidden&&!portalLeaving){if(parked){last=performance.now();parked=false;}queued=true;requestAnimationFrame(frame);}
+}
+for(const event of ['pointermove','pointerdown','pointerup','pointercancel','pointerover','pointerout','focusin','focusout','click','keydown','wheel','resize','blur','drc:sphere-attitude','drc:sphere-calibrate','drc:sphere-calibration-state','drc:sphere-disconnected','drc:select-category','drc:portal-reset']){
+ window.addEventListener(event,wake,{passive:true});
+}
+document.addEventListener('visibilitychange',wake);
+dialog.addEventListener('close',wake);
+function frame(now){
+ queued=false;if(!ready||document.hidden||portalLeaving)return;
+ settling=false;
 if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),mob=w<650,camEnd=mob?1.5:3.15,R=M*.72,f=M*1.065,seconds=(now-start)/1000;
 const remoteFresh=remote.active&&now-remote.lastAt<=500;if(remote.active&&!remoteFresh){remote.active=false;remote.lastAttitude=null;}if(!reduced&&!dialog.open&&!drag)clock+=dt;
 const smooth=1-Math.exp(-dt/180);parallaxX+=(pointerX-parallaxX)*smooth;parallaxY+=(pointerY-parallaxY)*smooth;scroll+=(scrollTarget-scroll)*smooth;scrollX+=(scrollXTarget-scrollX)*smooth;
 if(mode==='intro'&&(seconds>=6.05||reduced))mode='sphere';if(remoteFresh&&!remote.calibrating&&!drag&&!dialog.open&&mode==='sphere'&&remote.lastAttitude){yaw+=remoteAngularSpeed(shortestAngle(remote.lastAttitude.r-remote.deviceYaw))*dt/1000;pitch+=remoteAngularSpeed(shortestAngle(remote.lastAttitude.p-remote.devicePitch))*dt/1000;}if(!drag&&!reduced&&!dialog.open&&!transition&&(mode==='sphere'||mode==='intro')&&!remoteFresh&&!remote.calibrating)yaw+=dt*.000025*ease(clamp((seconds-5.5)/.55));
 if(remoteFresh&&!remote.calibrating&&!drag&&dialog.open&&remote.lastAttitude){const xSpeed=remotePanSpeed(shortestAngle(remote.lastAttitude.r-remote.deviceYaw)),ySpeed=remotePanSpeed(shortestAngle(remote.lastAttitude.p-remote.devicePitch));if(detailScroll.scrollWidth>detailScroll.clientWidth)detailScroll.scrollLeft+=xSpeed*dt/1000;detailScroll.scrollTop+=ySpeed*dt/1000;}
 if(transition){const t=clamp((now-transition)/(reduced?1:2900));mix=lerp(from,to,ease(t));if(t===1)transition=0;}
-const portal=document.querySelector('#archiveNext');if(portal)portal.hidden=mode!=='category'||selected!=='books'||mix<.995;
+const hidePortal=mode!=='category'||selected!=='books'||mix<.995;
+if(portal&&portal.hidden!==hidePortal)portal.hidden=hidePortal;
+const stable=mode==='category'&&mix===1&&!transition;
+const fast=stable&&stableType===selected&&stableWidth===w&&stableHeight===h;
+stableType=stable?selected:null;stableWidth=w;stableHeight=h;
+const batch=fast?groups[selected]:items;
+if(fast){
+ const layout=scatterLayout(selected,w,h);
+ for(const item of batch){
+  const pt=layout.points[item.layoutIndex],u=wrap((pt.x+scrollX)/layout.width+clock/1000*.009);
+  const x=w/2+u*layout.width-parallaxX*12;
+  const y=h/2+wrap((pt.y+scroll)/layout.height+clock/1000*.0025)*layout.height-parallaxY*9;
+  const depth=R*(1.6+.20*Math.pow(u*2,2)+.06*Math.sin(item.layoutIndex*2.3));
+  drawTile(item,x,y,pt.size,1,depth,w,h,dt,false,1);
+ }
+}else{
 const intro=mode==='intro',burst=intro?ease(clamp((seconds-1.3)/1.15)):1;
 // Camera retreat and centre-axis rotation happen together during sphere formation.
 const travel=intro?ease(clamp((seconds-2.75)/3.3)):1;
@@ -147,20 +210,23 @@ const returning=mode==='sphere'&&transition&&from>0;
 const cameraZ=intro?R*lerp(1.85,camEnd,travel):camEnd*R*(returning?1:1-mix);
 // 240 degrees around an axis tilted 40 degrees through the sphere centre.
 const turn=(reduced?1:ease(clamp((seconds-2.35)/3.7)))*Math.PI*4/3;
-const ax=Math.sin(40*Math.PI/180),ay=Math.cos(40*Math.PI/180),ct=Math.cos(turn),st=Math.sin(turn);
+const ct=Math.cos(turn),st=Math.sin(turn);
 const viewPitch=pitch;const cy=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(viewPitch),sp=Math.sin(viewPitch);
-items.forEach((item,i)=>{const q=item.point,dot=ax*q[0]+ay*q[1];const p=[q[0]*ct+ay*q[2]*st+ax*dot*(1-ct),q[1]*ct-ax*q[2]*st+ay*dot*(1-ct),q[2]*ct+(ax*q[1]-ay*q[0])*st];let x=(p[0]*cy+p[2]*sn)*R,z=(-p[0]*sn+p[2]*cy)*R,y=p[1]*R;const yy=y*cp-z*sp;z=y*sp+z*cp;y=yy;
+items.forEach(item=>{const p=turn===Math.PI*4/3?item.restPoint:tiltPoint(item.point,ct,st);let x=(p[0]*cy+p[2]*sn)*R,z=(-p[0]*sn+p[2]*cy)*R,y=p[1]*R;const yy=y*cp-z*sp;z=y*sp+z*cp;y=yy;
 // V2 camera approach to stable, staggered positions on a broad curved surface.
-const slot=item.layoutIndex,layout=scatterLayout(item.type,w,h),point=layout.points[slot];
-const wrap=value=>value-Math.floor(value+.5);
+const slot=item.layoutIndex;
+let gx=0,gy=0,depth=0,point;
+if(!intro&&mix>0){
+const layout=scatterLayout(item.type,w,h);point=layout.points[slot];
 const u=wrap((point.x+scrollX)/layout.width+clock/1000*.009);
-const gx=u*layout.width,gy=wrap((point.y+scroll)/layout.height+clock/1000*.0025)*layout.height;
-const depth=R*(1.6+.20*Math.pow(u*2,2)+.06*Math.sin(slot*2.3));
+gx=u*layout.width;gy=wrap((point.y+scroll)/layout.height+clock/1000*.0025)*layout.height;
+depth=R*(1.6+.20*Math.pow(u*2,2)+.06*Math.sin(slot*2.3));
+}
 if(!returning&&!intro&&mix>0){x=lerp(x,gx*depth/f,mix);y=lerp(y,gy*depth/f,mix);z=lerp(z,-depth,mix);}
 const distance=cameraZ-z,near=R*.055,projection=f/Math.max(near,distance);
 let sx=w/2+x*projection,sy=h/2+y*projection;
 // Constant world sizes after the opening burst; perspective alone changes their apparent size.
-const worldSize=M*.23*.7*(.91+.16*(.5+.5*Math.sin(i*19.1)));let size=lerp(worldSize,point.size*depth/f,intro?0:mix)*projection,opacity=clamp((distance-near)/(R*.12));
+const worldSize=M*item.worldScale;let size=(point?lerp(worldSize,point.size*depth/f,mix):worldSize)*projection,opacity=clamp((distance-near)/(R*.12));
 const active=item.type===selected;
 if(intro){const rank=item.introRank,reveal=rank<0?ease(clamp((seconds-1.6)/.6)):ease(clamp((seconds-rank*.125)/.15));const stackSize=M*.19,stackX=w/2+Math.sin(Math.max(0,rank)*2.3)*7,stackY=h/2+Math.cos(Math.max(0,rank)*2.3)*5;
 // The burst establishes the shell once; it never becomes a flat gallery.
@@ -191,13 +257,15 @@ if(returning&&item.returnOrigin){
   size=origin.size*Math.pow(targetSize/Math.max(1,origin.size),mix);opacity=1;
  }
 }
-item.render={x:sx,y:sy,size,opacity};
-// Spatial edge attenuation also softens resources as they fly beyond the screen.
-{const edge=clamp(Math.min(sx/(w*.14),(w-sx)/(w*.14),sy/(h*.16),(h-sy)/(h*.16)));opacity*=lerp(1,.90+.10*ease(edge),intro?burst:1);}
-const hoverTarget=mode==='category'&&mix>.995&&!drag&&(item.hovered||item.focused)?1.10:1;item.hoverScale+=(hoverTarget-item.hoverScale)*(reduced?1:1-Math.exp(-dt/90));size*=item.hoverScale;
-const b=item.el,bh=size*(item.type==='images'?.9:1.3);if(!item.sized){b.style.width='200px';b.style.height=(200*(item.type==='images'?.9:1.3))+'px';b.style.transformOrigin='0 0';item.sized=true;}b.style.transform='translate('+(sx-size/2)+'px,'+(sy-bh/2)+'px) scale('+(size/200)+')';b.style.opacity=opacity;const sortDistance=intro&&burst===0?R*(3.2-item.introRank*.006):distance;const order=Math.round((10000-sortDistance)*1000);if(item.order!==order){b.style.zIndex=String(order);item.order=order;}const visible=opacity>.01&&sx+size/2>0&&sx-size/2<w&&sy+bh/2>0&&sy-bh/2<h;b.style.visibility=visible?'visible':'hidden';b.style.filter='none';b.tabIndex=intro||item.placeholder||!visible||(mix>.3&&!active)?-1:0;b.style.pointerEvents=intro||item.placeholder||!visible||(mix>.3&&!active)?'none':'';
-});}
-Promise.all(introImages).then(()=>{ready=true;});requestAnimationFrame(frame);
+drawTile(item,sx,sy,size,opacity,intro&&burst===0?R*(3.2-item.introRank*.006):distance,w,h,dt,intro,burst);
+});
+}
+updateOrder(batch);
+const smoothing=Math.abs(pointerX-parallaxX)+Math.abs(pointerY-parallaxY)+Math.abs(scroll-scrollTarget)+Math.abs(scrollX-scrollXTarget);
+if((!reduced&&!dialog.open&&!drag)||mode==='intro'||transition||(!reduced&&seconds<6.05)||remoteFresh||settling||smoothing>1e-5)wake();
+else parked=true;
+}
+Promise.all(introImages).then(()=>{ready=true;wake();});
 if(new URLSearchParams(location.search).get('device')==='1'){const deviceScript=document.createElement('script');deviceScript.src='remote-control.js';document.head.append(deviceScript);}
 })();
 
