@@ -38,3 +38,6 @@ html{scrollbar-width:none}
 ::-webkit-scrollbar{width:0!important;height:0!important}
 #space{scrollbar-width:none}
 #space::-webkit-scrollbar{width:0!important;height:0!important}
+
+/* The departing button no longer needs a keyboard focus indicator. */
+#detail.is-closing #close:focus { outline: none; }

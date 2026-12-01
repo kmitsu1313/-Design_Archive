@@ -100,9 +100,13 @@ function fadeCurrentDetail(){
 }
 function closeDetail(){
  pendingDetail=null;
- if(dialog.open)fadeCurrentDetail();
+ if(dialog.open){
+  dialog.classList.add('is-closing');
+  fadeCurrentDetail();
+ }
 }
 function showDetail(item,button,event){
+ dialog.classList.remove('is-closing');
  if(dialog.open){
   pendingDetail=[item,button,event];
   fadeCurrentDetail();
