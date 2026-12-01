@@ -1,22 +1,78 @@
 (()=>{'use strict';const icons={"images":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"5\" width=\"22\" height=\"22\" rx=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><path d=\"M9 23c4-9 9-4 14-11\"/></svg>","books":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"6\" y=\"8\" width=\"21\" height=\"21\" rx=\"2\"/><path d=\"M6 8V4h18v4M11 14h11M11 19h7\"/></svg>","documents":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 5h13l6 7v15H7zM12 14h8M12 19h8\"/></svg>","video":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"6\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M23 12l6-4v14l-6-4M10 29l4-5 4 5M9 20h9\"/></svg>","collection":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5h8v8H5zM19 5h8v8h-8zM5 19h8v8H5zM19 19h8v8h-8z\"/></svg>","search":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"10\"/><path d=\"M21 21l8 8\"/></svg>","planet":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"16\" cy=\"16\" r=\"10\"/><ellipse cx=\"16\" cy=\"16\" rx=\"17\" ry=\"4.5\" transform=\"rotate(-35 16 16)\"/></svg>","arrange":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5h8v8H5zM19 5h8v8h-8zM5 20h8M5 26h8M19 19h8v8h-8z\"/></svg>","shelf":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"5\" height=\"24\" rx=\"1\"/><rect x=\"12\" y=\"4\" width=\"5\" height=\"24\" rx=\"1\"/><path d=\"M20 5l4-1 7 23-5 1z\"/></svg>","timeline":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 11V5h6M21 5h6v6M5 21v6h6M21 27h6v-6\"/><circle cx=\"16\" cy=\"16\" r=\"1\"/></svg>","grid":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 6h1M15 6h1M24 6h1M6 15h1M15 15h1M24 15h1M6 24h1M15 24h1M24 24h1\" stroke-width=\"3\"/></svg>","list":"<svg viewBox=\"0 0 32 32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 6h18M10 16h18M10 26h18M4 6h1M4 16h1M4 26h1\"/></svg>"},isLibrary=!!document.querySelector('.site-header');const button=(id,label)=>'<button type="button" data-action="'+id+'" aria-label="'+label+'">'+icons[id]+'<span class="nav-label">'+label+'</span></button>';const categories=()=>'<div class="category-strip">'+[['books','书籍'],['images','图片'],['documents','文献'],['video','视频']].map(([id,label],i)=>'<button type="button" data-category="'+id+'" style="--i:'+i+'" aria-label="'+label+'">'+icons[id]+'<span class="nav-label">'+label+'</span></button>').join('')+'</div>';const right=()=>'<nav class="drc-navigation '+(isLibrary?'':'invert-ui')+'" aria-label="资料导航">'+categories()+button('collection','集合')+button('search','搜索')+button('planet','球形空间')+'</nav>';const layouts=()=>'<div class="layout-picker" aria-label="排列方式">'+button('arrange','排列方式')+'<div class="layout-options">'+[['shelf','书架'],['timeline','时间序列'],['grid','图像书库'],['list','书目列表']].map(([id,label])=>button(id,label)).join('')+'<a href="#shelf" aria-label="阅览台" title="阅览台">'+icons.books+'</a></div></div>';
 if(isLibrary){const introductionMarkup=center7;center7=()=>'';
 let introductionObserver=null,returnToSphere=false,introductionTrigger=null;
+let centerVisit=history.state?.centerVisit || null;
+window.addEventListener('popstate', () => {
+ const previous = centerVisit;
+ if (history.state?.centerVisit) centerVisit = history.state.centerVisit;
+ // Opening the same book behind the dialog creates two entries with the same hash.
+ if (previous && !history.state?.centerVisit && previous.origin === previous.target) {
+   centerVisit = null;
+   openCenterIntroduction(previous.fromSphere);
+ }
+});
 window.openCenterIntroduction=function(fromSphere=false){
  returnToSphere=fromSphere;introductionTrigger=document.activeElement;
  let panel=document.querySelector('#center-introduction');
  if(!panel){panel=document.createElement('dialog');panel.id='center-introduction';panel.setAttribute('aria-label','关于研究中心');panel.innerHTML='<button class="introduction-close" type="button" aria-label="关闭介绍">×</button><div class="introduction-scroll">'+introductionMarkup()+document.querySelector('footer').innerHTML+'</div>';document.body.append(panel);
+ // Only converging edges need extra room, up to the shorter spine's top.
+ let previousSpine;
+ for (const spine of panel.querySelectorAll('.sculpture-book7')) {
+   const angle = parseFloat(spine.style.getPropertyValue('--tilt')) * .45;
+   const height = parseFloat(spine.style.getPropertyValue('--height'));
+   const slope = Math.tan(angle * Math.PI / 180);
+   spine.style.setProperty('--lean', angle + 'deg');
+   if (previousSpine) {
+     const overlap = Math.min(previousSpine.height, height) * (previousSpine.slope - slope);
+     spine.style.setProperty('--spine-clearance', Math.max(0, overlap) + 'cqh');
+   }
+   previousSpine = {height, slope};
+ }
  const dismiss=()=>{if(returnToSphere){parent.postMessage({type:'drc:open-sphere'},'*');}else panel.close();};
  panel.querySelector('.introduction-close').onclick=dismiss;
  panel.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
  panel.addEventListener('close',()=>{introductionObserver?.disconnect();returnToSphere=false;introductionTrigger?.focus();});
- panel.addEventListener('click',e=>{if(e.target.closest('a')){returnToSphere=false;panel.close();}});}
+ panel.addEventListener('click', event => {
+   const book = event.target.closest('.sculpture-book7');
+   if (!book || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+   event.preventDefault();
+   const origin = current;
+   const target = book.hash.slice(1);
+   centerVisit = {origin, target, fromSphere:returnToSphere};
+   document.documentElement.classList.remove('introduction-only');
+   history.pushState({centerVisit}, '', book.hash);
+   current = target;
+   render7();
+   scrollTo(0, 0);
+   panel.close();
+ });}
  if(panel.open)return;panel.querySelector('.introduction-scroll').scrollTop=0;
  panel.querySelectorAll('.reveal7').forEach(el=>el.classList.remove('visible7'));panel.showModal();
  introductionObserver?.disconnect();introductionObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible7');introductionObserver.unobserve(e.target);}}),{root:panel.querySelector('.introduction-scroll'),threshold:.12});
  requestAnimationFrame(()=>requestAnimationFrame(()=>panel.querySelectorAll('.reveal7').forEach(el=>introductionObserver.observe(el))));
 };
 const old=header7;header7=function(){const brand=old().match(/<a[^>]*class="brand7"[^>]*>[\s\S]*?<\/a>/)?.[0]||'';return brand+layouts()+right();};
-const beforeBind=bind7;bind7=function(){document.querySelector('body > .drc-navigation')?.remove();beforeBind();const navigation=document.querySelector('.site-header > .drc-navigation');if(navigation)document.body.append(navigation);document.body.classList.toggle('shelf-home-only',current==='home');const mode=current==='home'?'shelf':libraryMode7;document.querySelectorAll('.layout-picker [data-action]').forEach(b=>b.classList.toggle('selected',b.dataset.action===mode));};render7();window.addEventListener('message',e=>{if(e.source!==parent)return;if(e.data?.type==='drc:introduction-hidden'){returnToSphere=false;document.querySelector('#center-introduction')?.close();return;}if(e.data?.type!=='drc:route')return;if(e.data.about){openCenterIntroduction(!!e.data.fromSphere);requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({type:'drc:introduction-ready',requestId:e.data.requestId},'*')));return;}query=e.data.query||'';libraryMode7='timeline';if(query){location.hash='search';if(current==='search')render7();}else{location.hash='home';}});}else{document.querySelector('.sphere-menu')?.remove();document.body.insertAdjacentHTML('beforeend',right());document.querySelector('.sphere-brand').addEventListener('click',e=>{e.preventDefault();parent.postMessage({type:'drc:open-library',about:true},'*');});}
+const beforeBind=bind7;bind7=function(){document.querySelector('body > .drc-navigation')?.remove();beforeBind();
+ if (centerVisit && history.state?.centerVisit && current === centerVisit.target) {
+   document.documentElement.classList.remove('introduction-only');
+   document.querySelector('#center-introduction[open]')?.close();
+ }
+ if (centerVisit && current === centerVisit.target) {
+   const back = document.querySelector('.detail-top7 a[href="#home"]');
+   if (back) {
+     back.href = '#' + centerVisit.origin;
+     back.textContent = '← 返回关于研究中心';
+     back.onclick = event => { event.preventDefault(); history.back(); };
+   }
+ } else if (centerVisit) {
+   const visit = centerVisit;
+   centerVisit = null;
+   if (current === visit.origin) {
+     document.documentElement.classList.toggle('introduction-only', visit.fromSphere);
+     openCenterIntroduction(visit.fromSphere);
+   }
+ }
+ const navigation=document.querySelector('.site-header > .drc-navigation');if(navigation)document.body.append(navigation);document.body.classList.toggle('shelf-home-only',current==='home');const mode=current==='home'?'shelf':libraryMode7;document.querySelectorAll('.layout-picker [data-action]').forEach(b=>b.classList.toggle('selected',b.dataset.action===mode));};render7();window.addEventListener('message',e=>{if(e.source!==parent)return;if(e.data?.type==='drc:introduction-hidden'){returnToSphere=false;document.querySelector('#center-introduction')?.close();return;}if(e.data?.type!=='drc:route')return;if(e.data.about){openCenterIntroduction(!!e.data.fromSphere);requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({type:'drc:introduction-ready',requestId:e.data.requestId},'*')));return;}query=e.data.query||'';libraryMode7='timeline';if(query){location.hash='search';if(current==='search')render7();}else{location.hash='home';}});}else{document.querySelector('.sphere-menu')?.remove();document.body.insertAdjacentHTML('beforeend',right());document.querySelector('.sphere-brand').addEventListener('click',e=>{e.preventDefault();parent.postMessage({type:'drc:open-library',about:true},'*');});}
 
 // Use outer window pixels: the library reserves a scrollbar gutter, the sphere does not.
 let sharedViewportWidth=0;

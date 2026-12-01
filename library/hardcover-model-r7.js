@@ -4,13 +4,12 @@ mesh8=function(canvas,d){
  const revision=(canvas._paintRevision||0)+1;canvas._paintRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){canvas.replaceWith(Object.assign(document.createElement('img'),{src:asset7(d),alt:d.title}));return;}
- const rect=canvas.closest('.entering-book9')?{width:canvas.clientWidth,height:canvas.clientHeight}:canvas.getBoundingClientRect(),pixelRatio=canvas.dataset.continuousFlight?Math.min(devicePixelRatio||1,1.5):Math.min((devicePixelRatio||1)*2,canvas.closest('.shelf-item7')?2:4);
+ const rect={width:canvas.clientWidth,height:canvas.clientHeight},pixelRatio=canvas.dataset.continuousFlight?Math.min(devicePixelRatio||1,1.5):Math.min((devicePixelRatio||1)*2,canvas.closest('.shelf-item7')?2:4);
  if(!rect.width||!rect.height)return;
  const renderWidth=Math.round(rect.width*pixelRatio),renderHeight=Math.round(rect.height*pixelRatio);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- const split=[109/1140,100/1125,123/1184,86/1122,80/1110,92/1062,106/989,108/1163,106/1213,107/1215,115/1086,96/1024][d.cover];
- const size=bookModelSize12(d), thickness=Math.max(.075,Math.min(.17,size.depth/size.height*1.8));
- const ratio=dimensions7[d.cover][0]*(1-split)/dimensions7[d.cover][1],x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
+ const size=bookModelSize12(d),split=size.split,thickness=size.depth/size.height;
+ const ratio=size.width/size.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
  const faces=[];
  function box(a,b,lo,hi,board,side){
   const p=[
