@@ -2,7 +2,16 @@
 .book-detail-content{min-width:0}
 .detail-text7.book-detail-content .book-section{padding:28px 0 34px;border-top:1px solid rgba(30,30,30,.12);margin:0}
 .detail-text7.book-detail-content .book-section:first-child{border-top:0;padding-top:0}
-.detail-text7.book-detail-content .book-section>span{display:block;font-size:12px;letter-spacing:.08em;color:#8b8b86;margin-bottom:22px}
+/* 正文分节标题：内容简介、作者介绍、目录、书评和摘录共用。 */
+.detail7 .detail-text7.book-detail-content .book-section > span {
+  display: block;
+  font-size: 24px;               /* 标题字号 */
+  font-weight: 600;              /* 字重 */
+  letter-spacing: 0em;         /* 字间距 */
+  color: var(--ink7, inherit);   /* 跟随每本书的文字配色 */
+  opacity: .82;                  /* 标题不透明度 */
+  margin-bottom: 22px;           /* 标题与下方正文的距离 */
+}
 .detail-text7.book-detail-content p{font-size:14px;line-height:1.95;margin:0 0 16px;overflow-wrap:anywhere}
 .detail-text7.book-detail-content .book-contents p{margin:0;line-height:2.05}
 .detail-text7.book-detail-content .book-contents .chapter-heading{font-weight:600;margin-top:20px;margin-bottom:8px}
@@ -24,7 +33,6 @@
 .detail-text7 :is(.expand22,.book-fold-toggle) span{font-size:14px;font-weight:400;line-height:1}
 @media(prefers-reduced-motion:reduce){.detail-text7 :is(.expand22,.book-fold-toggle){transition:none}}/* Title and anonymous face colors follow the current book's ink palette. */
 .detail7 .detail-text7>section>span{color:var(--ink7,inherit);opacity:.82;font-weight:500}
-.detail7 .detail-text7.book-detail-content .book-section>span{color:var(--ink7,inherit);opacity:.82;font-weight:500}
 .detail7 .reader-avatar.face-avatar{width:26px;height:26px;background:transparent;color:inherit;opacity:.85}
 .detail7 .reader-avatar.face-avatar svg{width:26px;height:26px;fill:none}
 
