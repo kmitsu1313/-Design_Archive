@@ -17,7 +17,10 @@ window.openCenterIntroduction=function(fromSphere=false){
  if(!panel){panel=document.createElement('dialog');panel.id='center-introduction';panel.setAttribute('aria-label','关于研究中心');panel.innerHTML='<button class="introduction-close" type="button" aria-label="关闭介绍">×</button><div class="introduction-scroll">'+introductionMarkup()+document.querySelector('footer').innerHTML+'</div>';document.body.append(panel);
  // Only converging edges need extra room, up to the shorter spine's top.
  let previousSpine;
- for (const spine of panel.querySelectorAll('.sculpture-book7')) {
+ const spines = panel.querySelectorAll('.sculpture-book7');
+ // Spread the existing 560 ms entrance stagger across the final shelf order.
+ for (const [index, spine] of spines.entries()) {
+   spine.style.setProperty('--delay', (560 * index / Math.max(1, spines.length - 1)) + 'ms');
    const angle = parseFloat(spine.style.getPropertyValue('--tilt')) * .45;
    const height = parseFloat(spine.style.getPropertyValue('--height'));
    const slope = Math.tan(angle * Math.PI / 180);
@@ -28,12 +31,75 @@ window.openCenterIntroduction=function(fromSphere=false){
    }
    previousSpine = {height, slope};
  }
- const dismiss=()=>{if(returnToSphere){parent.postMessage({type:'drc:open-sphere'},'*');}else panel.close();};
+ const dismiss = async () => {
+   if (panel.hasAttribute('data-closing')) return;
+   panel.setAttribute('data-closing', '');
+   introductionObserver?.disconnect();
+   const sphereOrigin = returnToSphere;
+   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if (!reducedMotion) {
+     // Reverse the entrance stagger separately in the text column and the shelf.
+     const entrance = panel.getAnimations({subtree:true});
+     entrance.forEach(animation => animation.pause());
+     const moving = [...panel.querySelectorAll('.visible7')].map(item => {
+       const style = getComputedStyle(item);
+       return {item, transform:style.transform, opacity:Number(style.opacity),
+               delay:parseFloat(style.getPropertyValue('--delay')) || 0};
+     }).filter(item => item.opacity > 0);
+     const exits = [];
+     let lastStart = 0;
+     for (const group of [panel.querySelector('.center-copy7'), panel.querySelector('.spine-sculpture7')]) {
+       const items = moving.filter(({item}) => group?.contains(item));
+       const lastDelay = Math.max(0, ...items.map(({delay}) => delay));
+       for (const {item, transform, opacity, delay} of items) {
+         const stagger = (lastDelay-delay)*.75;
+         lastStart = Math.max(lastStart, stagger);
+         exits.push(item.animate([{transform, opacity}, {transform:'translateY(28px)', opacity:0}], {
+           duration:320, delay:stagger, easing:'cubic-bezier(.45,0,.8,.6)', fill:'forwards'
+         }));
+       }
+     }
+     const fadeStart = exits.length ? lastStart+40 : 0;
+     const fadeDuration = sphereOrigin ? 500 : 320;
+     panel.addEventListener('close', () => exits.forEach(animation => animation.cancel()), {once:true});
+     await new Promise(resolve => setTimeout(resolve, fadeStart));
+     if (!panel.open) return;
+     if (!sphereOrigin) {
+       const fade = panel.animate([{opacity:getComputedStyle(panel).opacity, backdropFilter:'blur(7px)'},
+                                   {opacity:0, backdropFilter:'blur(0px)'}],
+                                  {duration:fadeDuration,easing:'ease-in-out',fill:'forwards'});
+       panel.addEventListener('close', () => fade.cancel(), {once:true});
+       await fade.finished.catch(() => {});
+     }
+   }
+   if (!panel.open) return;
+   if (sphereOrigin) parent.postMessage({type:'drc:open-sphere'}, '*');
+   else panel.close();
+ };
  panel.querySelector('.introduction-close').onclick=dismiss;
+ // Repeated native close requests can become non-cancelable. Own Escape
+ // while this modal is on top so its frame stays visible until handoff.
+ window.addEventListener('keydown', event => {
+   if (event.key !== 'Escape' || !panel.open || document.activeElement?.closest('dialog[open]') !== panel && document.querySelectorAll('dialog:modal').length > 1) return;
+   event.preventDefault();
+   event.stopImmediatePropagation();
+   dismiss();
+ }, true);
  panel.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
- panel.addEventListener('close',()=>{introductionObserver?.disconnect();returnToSphere=false;introductionTrigger?.focus();});
+ panel.addEventListener('close', () => {
+   if (panel.open) return;
+   panel.removeAttribute('data-closing');
+   introductionObserver?.disconnect();
+   // A native close in the dedicated frame must also reveal the sphere.
+   if (returnToSphere && document.documentElement.classList.contains('introduction-only')) {
+     parent.postMessage({type:'drc:open-sphere'}, '*');
+   }
+   returnToSphere = false;
+   introductionTrigger?.focus();
+ });
  panel.addEventListener('click', event => {
    const book = event.target.closest('.sculpture-book7');
+   if (panel.hasAttribute('data-closing')) { event.preventDefault(); return; }
    if (!book || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
    event.preventDefault();
    const origin = current;

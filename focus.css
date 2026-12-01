@@ -1,0 +1,4 @@
+/* Suppress keyboard outlines while keeping native focus and keyboard navigation. */
+:focus, :focus-visible, #ghosts g:focus-visible image {
+  outline: none !important;
+}
