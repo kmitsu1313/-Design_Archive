@@ -1,6 +1,6 @@
 #archiveNext{position:fixed;right:35px;top:50%;transform:translateY(-50%);z-index:1000;width:52px;height:52px;border:0;padding:0;background:#ffffffb8;color:#333;font:32px Arial;cursor:pointer;border-radius:50%;transition:background .3s}#archiveNext:hover{background:#f4f4f4}#archiveNext:focus-visible{outline:1px solid #999;outline-offset:4px}@media(max-width:650px){#archiveNext{right:12px;width:40px;height:40px}}
 /* Keep resource depth ordering local to the space, below persistent controls. */
-#space{z-index:0;isolation:isolate}#field{height:100%;transform-origin:50% 50%;will-change:transform,opacity}
+#space{z-index:0;isolation:isolate}#field{height:100%;isolation:isolate;user-select:none;-webkit-user-select:none}
 #archiveNext,#back{z-index:20000!important;display:flex;align-items:center;justify-content:center;background:transparent;color:#161616}
 #archiveNext[hidden],#back[hidden]{display:none!important}
 #archiveNext svg,#back svg{width:17px;height:26px;overflow:visible;pointer-events:none}
@@ -19,7 +19,7 @@
 @media(prefers-reduced-motion:reduce){#detail[open]{animation:none}}
 
 /* Hidden resources need no persistent compositor layers. */
-.tile{will-change:auto}.tile[style*="visibility: visible"]{will-change:transform,opacity}
+.tile{will-change:auto}.tile,.tile img,#detailMedia img{-webkit-user-drag:none}
 
 /* Persistent, blend-through navigation. Dimensions and colour match the library mark. */
 .invert-ui{position:fixed;z-index:22000;color:#afa9a5;mix-blend-mode:difference;background:transparent}
@@ -30,7 +30,7 @@
 .sphere-menu svg{width:28px;height:28px;display:block}.menu-options{display:flex;flex-direction:column;gap:3px;padding-top:4px;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .22s,transform .22s,visibility .22s}
 .sphere-menu:hover .menu-options,.sphere-menu:focus-within .menu-options,.sphere-menu.expanded .menu-options{opacity:1;visibility:visible;transform:translateY(0)}
 #detailMedia{background:transparent}#detailMedia img{mix-blend-mode:multiply;background:transparent}
-.tile{visibility:hidden;contain:layout style;backface-visibility:hidden}
+.tile{visibility:hidden;contain:layout style;appearance:none;-webkit-appearance:none}
 @media(max-width:800px){.sphere-brand{width:207px}}@media(max-width:600px){.sphere-brand{width:195.5px;left:5%;top:42px}.sphere-menu{right:5%;top:22px}}
 
 /* 全站隐藏滚动条：保留滚动能力，仅隐藏滚动条视觉，避免破坏排版 */
@@ -38,3 +38,30 @@ html{scrollbar-width:none}
 ::-webkit-scrollbar{width:0!important;height:0!important}
 #space{scrollbar-width:none}
 #space::-webkit-scrollbar{width:0!important;height:0!important}
+
+/* The departing button no longer needs a keyboard focus indicator. */
+#detail.is-closing #close:focus { outline: none; }
+
+/* Esc can reveal a pointer-selected cover's outline during dialog focus restoration. */
+#field.pointer-detail-closing .tile:focus { outline: none; }
+
+/* Center the book front at its native aspect ratio and crop the atlas spine. */
+.tile.book:has(.flat-cover-frame), #detailMedia:has(.flat-cover-frame) {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.flat-cover-frame {
+  position: relative;
+  overflow: hidden;
+  width: min(100cqw, calc(100cqh * var(--front-aspect)));
+  aspect-ratio: var(--front-aspect);
+  pointer-events: none;
+}
+.tile.book .flat-cover-frame img, #detailMedia .flat-cover-frame img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  max-width: none;
+  height: 100%;
+  object-fit: fill;
+}
