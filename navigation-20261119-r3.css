@@ -23,7 +23,9 @@ html,body{max-width:100%;overflow-x:clip}#app,.library7{max-width:100%;min-width
 /* Research center content is opened from the DRC identity. */
 body.shelf-home-only>footer{display:none!important}
 #center-introduction{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#fff;color:#555b5e;overflow:hidden;box-sizing:border-box;animation:center-introduction-in .65s var(--ease7,ease) both}
-#center-introduction::backdrop{background:transparent}
+/* The panel covers the viewport; its blur should fade on the same layer. */
+#center-introduction { -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); }
+#center-introduction::backdrop { background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
 /* Keep the entrance effects available to play backwards when the dialog closes. */
 @media (prefers-reduced-motion:no-preference) {
   #center-introduction .reveal7 { transition:none; }
