@@ -70,3 +70,24 @@ body > .drc-navigation{left:var(--drc-nav-right-edge,96.9vw)!important}
   rotate: var(--lean);
   margin: 0 0 0 var(--spine-clearance, 0px);
 }
+
+/* Clear the backdrop before removing the modal from the top layer. */
+:is(#sphere-search, #search-dialog.cross-search9)[data-search-closing] {
+  pointer-events:none;
+}
+/* Give the exit sole control over the panel and fade its glass in parallel. */
+#search-dialog.cross-search9[data-search-closing] { animation:none !important; }
+#search-dialog.cross-search9[data-search-closing]::backdrop {
+  animation:search-backdrop-out 500ms ease-in-out both;
+}
+@keyframes search-backdrop-out {
+  from { opacity:var(--search-backdrop-opacity,1); }
+  to { opacity:0; }
+}
+#sphere-search[data-search-closing]::backdrop {
+  background-color:transparent;
+  -webkit-backdrop-filter:blur(0);
+  backdrop-filter:blur(0);
+  transition:background-color 180ms ease-out, backdrop-filter 180ms ease-out,
+             -webkit-backdrop-filter 180ms ease-out;
+}
