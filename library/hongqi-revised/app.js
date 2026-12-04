@@ -115,7 +115,7 @@ const years=[['1966',0],['1969',2],['1972',3],['1977',4],['1980',5],['1984',7]];
 $('#nodes').replaceChildren();states.forEach((s,i)=>{if(i===0||s.id==='end')return;const b=document.createElement('button');b.title=s.label;b.ariaLabel=s.label;b.dataset.index=i;b.onclick=()=>go(i);$('#nodes').append(b)});
 $('#years').replaceChildren();years.forEach(([y,i])=>{const b=document.createElement('button');b.textContent=y;b.style.left=i/(states.length-2)*100+'%';b.dataset.index=i;b.onclick=()=>go(i);$('#years').append(b)});
 $('#date').replaceChildren();const yearText=el('text',{x:STORY_LEFT,y:210,class:'year'},$('#date'));const yearLine=el('rect',{y:151,width:68,height:15},$('#date'));
-$('#carbody').setAttribute('d','M8 34V23Q8 18 16 18L31 5Q34 2 40 2H72Q81 2 87 12L94 20H108Q114 20 114 27V34H101M87 34H34M20 34H8');$('#carwindow').setAttribute('d','M36 11H80L87 20H36ZM59 11V20');$('#car g').setAttribute('stroke-width','3.6');
+$('#carbody').setAttribute('d','M14 35H4V22Q4 17 10 15L19 11Q29 1 44 1H58Q71 1 81 9L91 18L107 22Q114 24 114 30V35H105M85 35H35');$('#carwindow').setAttribute('d','M27 16Q33 8 45 8H57Q68 8 77 15L82 20H42Q33 20 27 16ZM53 8V20');const carWheels=$('#car').querySelectorAll('circle');carWheels[0].setAttribute('cx','24');carWheels[0].setAttribute('cy','35');carWheels[0].setAttribute('r','10');carWheels[1].setAttribute('cx','95');carWheels[1].setAttribute('cy','35');carWheels[1].setAttribute('r','10');$('#car g').setAttribute('stroke-width','2.2');
 const color=(a,b,t)=>a.map((v,i)=>Math.round(mix(v,b[i],t)));
 function base(s){return s.dark?[36,38,38]:s.id==='08'?[232,219,178]:[255,255,255]}
 function geometry(v,w,f,focusSwap){
