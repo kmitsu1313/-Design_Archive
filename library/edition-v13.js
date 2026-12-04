@@ -6,7 +6,7 @@ bind7=function(){
  oldBind13();
  const canvas=document.querySelector('.detail-object7 canvas[data-model8]');
  if(!canvas)return;
- let drag=null,rotated=false;
+ let drag=null,rotated=false,paintFrame=0;
  canvas.style.touchAction='none';
  canvas.style.cursor='grab';
  canvas.onpointerdown=event=>{
@@ -24,7 +24,12 @@ bind7=function(){
   rotated=true;
   canvas.dataset.angle=String(drag.angle+dx*.012);
   canvas.dataset.tilt=String(drag.tilt+dy*.008);
-  mesh8(canvas,doc(canvas.dataset.model8));
+  if (!paintFrame) {
+   paintFrame=requestAnimationFrame(() => {
+    paintFrame=0;
+    if (canvas.isConnected) mesh8(canvas,doc(canvas.dataset.model8));
+   });
+  }
  };
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=event=>{
   if(!drag||event.pointerId!==drag.id)return;
