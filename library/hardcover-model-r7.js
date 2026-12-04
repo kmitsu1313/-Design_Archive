@@ -1,6 +1,25 @@
 // Hardcover edition: inset paper block, separate boards, articulated hinges and curved spine. Unlike WebGL texture uploads,
 // drawing a local image is supported on ordinary file:// pages without extra flags.
-mesh8=function(canvas,d){
+const hardcoverPaper = (() => {
+ const paper=document.createElement('canvas');
+ paper.width=256;
+ paper.height=512;
+ const ctx=paper.getContext('2d');
+ ctx.fillStyle='#f1eddf';
+ ctx.fillRect(0,0,256,512);
+ for (let x=0;x<256;x+=2) {
+  ctx.fillStyle=x%6?'#e7e2d6':'#d9d2c3';
+  ctx.fillRect(x,0,.5,512);
+ }
+ const shade=ctx.createLinearGradient(0,0,256,0);
+ shade.addColorStop(0,'#00000018');
+ shade.addColorStop(.2,'#ffffff10');
+ shade.addColorStop(1,'#00000010');
+ ctx.fillStyle=shade;
+ ctx.fillRect(0,0,256,512);
+ return paper;
+})();
+mesh8=function(canvas,d,flightAspect){
  const revision=(canvas._paintRevision||0)+1;canvas._paintRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){canvas.replaceWith(Object.assign(document.createElement('img'),{src:asset7(d),alt:d.title}));return;}
@@ -9,7 +28,7 @@ mesh8=function(canvas,d){
  const renderWidth=Math.round(rect.width*pixelRatio),renderHeight=Math.round(rect.height*pixelRatio);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const size=bookModelSize12(d),split=size.split,thickness=size.depth/size.height;
- const ratio=size.width/size.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
+ const ratio=size.width/size.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=flightAspect || rect.width/rect.height;
  const faces=[];
  function box(a,b,lo,hi,board,side){
   const p=[
@@ -66,51 +85,44 @@ mesh8=function(canvas,d){
  const extentY=y*Math.abs(cosT)+(halfWidth*Math.abs(sinA)+halfDepth*Math.abs(cosA))*Math.abs(sinT);
  const scale=Math.min(5.65/3,.99*aspect/extentX,.99/extentY);
  function project(p){const [a,b,c]=p,rx=a*cosA+c*sinA,rz=-a*sinA+c*cosA,ry=b*cosT-rz*sinT,depth=3-(b*sinT+rz*cosT);return [(rx*scale/aspect+1)*canvas.width/2,(1-ry*scale)*canvas.height/2,depth];}
- function at(points,u,v){return project(points[0].map((_,i)=>(1-u)*(1-v)*points[0][i]+u*(1-v)*points[1][i]+u*v*points[2][i]+(1-u)*v*points[3][i]));}
  function path(points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();}
- function triangle(source,s,t){
-  const [a,b,c]=s,[A,B,C]=t,den=a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]);
-  if(Math.abs(den)<1e-9)return;
-  const coefficient=k=>[(A[k]*(b[1]-c[1])+B[k]*(c[1]-a[1])+C[k]*(a[1]-b[1]))/den,(A[k]*(c[0]-b[0])+B[k]*(a[0]-c[0])+C[k]*(b[0]-a[0]))/den,(A[k]*(b[0]*c[1]-c[0]*b[1])+B[k]*(c[0]*a[1]-a[0]*c[1])+C[k]*(a[0]*b[1]-b[0]*a[1]))/den];
-  const m=coefficient(0),n=coefficient(1),mid=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];
-  // Subpixel overlap prevents antialiasing cracks inside a face; outer face stays clipped.
-  const orientation=((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))>0?1:-1;
-  const expanded=t.map((p,i)=>{
-   const previous=t[(i+2)%3],next=t[(i+1)%3],u=[p[0]-previous[0],p[1]-previous[1]],v=[next[0]-p[0],next[1]-p[1]],ul=Math.hypot(...u),vl=Math.hypot(...v);
-   const n1=[orientation*u[1]/ul,-orientation*u[0]/ul],n2=[orientation*v[1]/vl,-orientation*v[0]/vl],a=[p[0]+n1[0],p[1]+n1[1]],b=[p[0]+n2[0],p[1]+n2[1]],cross=u[0]*v[1]-u[1]*v[0];
-   if(Math.abs(cross)<1e-9)return p;
-   const k=((b[0]-a[0])*v[1]-(b[1]-a[1])*v[0])/cross;
-   return [a[0]+u[0]*k,a[1]+u[1]*k];
-  });
-  ctx.save();path(expanded);ctx.clip();ctx.setTransform(m[0],n[0],m[1],n[1],m[2],n[2]);ctx.drawImage(source,0,0);ctx.restore();
- }
  const texture=canvas.closest('.continuous-book-r7')?shelfAtlas7(d):asset7(d);
  function paint(im){
   if(!canvas.isConnected||canvas._paintRevision!==revision)return;
   if(canvas.width!==renderWidth||canvas.height!==renderHeight){canvas.width=renderWidth;canvas.height=renderHeight;}else ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  const paper=document.createElement('canvas');paper.width=256;paper.height=512;const pc=paper.getContext('2d');pc.fillStyle='#f1eddf';pc.fillRect(0,0,256,512);for(let i=0;i<256;i+=2){pc.fillStyle=i%6?'#e7e2d6':'#d9d2c3';pc.fillRect(i,0,.5,512);}const pg=pc.createLinearGradient(0,0,256,0);pg.addColorStop(0,'#00000018');pg.addColorStop(.2,'#ffffff10');pg.addColorStop(1,'#00000010');pc.fillStyle=pg;pc.fillRect(0,0,256,512);
-  const binding=document.createElement('canvas');binding.width=64;binding.height=512;const bc=binding.getContext('2d');bc.fillStyle=d.accent||d.bg||'#66574d';bc.fillRect(0,0,64,512);
   // The paper sits between the two boards. Their near/far order reverses
   // when viewed from behind. The spine is nearest only on the binding side.
   const frontNear=cosA*cosT>=0;
   const spineNear=sinA*cosT>0; // The binding is on the negative X side.
   const layerOrder=[frontNear?0:2,1,frontNear?2:0,spineNear?3:-1];
-  faces.sort((a,b)=>layerOrder[a.layer]-layerOrder[b.layer]||b.p.reduce((sum,p)=>sum+project(p)[2],0)-a.p.reduce((sum,p)=>sum+project(p)[2],0));
-  function facing(f){
-   const rotate=p=>{const rx=p[0]*Math.cos(angle)+p[2]*Math.sin(angle),rz=-p[0]*Math.sin(angle)+p[2]*Math.cos(angle);return [rx,p[1]*Math.cos(tilt)-rz*Math.sin(tilt),p[1]*Math.sin(tilt)+rz*Math.cos(tilt)];};
-   const p=f.p.map(rotate),u=p[1].map((v,i)=>v-p[0][i]),v=p[2].map((v,i)=>v-p[0][i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],center=p[0].map((_,i)=>p.reduce((s,a)=>s+a[i],0)/4);
-   return n[2]>1e-8; // Orthographic projection: visibility uses a parallel viewing direction.
+  const visible = [];
+  for (const face of faces) {
+   const points = face.p.map(project);
+   const [a,b,c] = points;
+   // Flipping the screen Y axis gives front-facing polygons a negative signed area.
+   if ((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]) >= 0) continue;
+   visible.push({face, points, depth:points.reduce((sum,p)=>sum+p[2],0)});
   }
-  for(const f of faces){
-   if(!facing(f))continue;
-   const source=f.solid?binding:f.page?paper:im,sw=source.width,sh=source.height,start=(f.u||0)*sw,width=(f.width||1)*sw,segments=1;
-   ctx.save();path(f.p.map(project));ctx.clip();
-   for(let i=0;i<segments;i++){
-    const u=i/segments,v=(i+1)/segments,p0=at(f.p,u,0),p1=at(f.p,v,0),p2=at(f.p,v,1),p3=at(f.p,u,1),s0=[start+width*u,sh],s1=[start+width*v,sh],s2=[start+width*v,0],s3=[start+width*u,0];
-    triangle(source,[s0,s1,s2],[p0,p1,p2]);triangle(source,[s0,s2,s3],[p0,p2,p3]);
+  visible.sort((a,b)=>layerOrder[a.face.layer]-layerOrder[b.face.layer] || b.depth-a.depth);
+  for (const {face,points} of visible) {
+   path(points);
+   if (face.solid) {
+    ctx.fillStyle=d.accent||d.bg||'#66574d';
+    ctx.fill();
+   } else {
+    // Under orthographic projection each textured rectangle is a parallelogram.
+    const source=face.page ? hardcoverPaper : im;
+    const [bottomLeft,bottomRight,,topLeft]=points;
+    ctx.save();
+    ctx.setTransform(bottomRight[0]-bottomLeft[0],bottomRight[1]-bottomLeft[1],
+                     bottomLeft[0]-topLeft[0],bottomLeft[1]-topLeft[1],topLeft[0],topLeft[1]);
+    ctx.drawImage(source,face.u*source.width,0,face.width*source.width,source.height,0,0,1,1);
+    ctx.restore();
    }
-   if(f.light<1){ctx.fillStyle=`rgba(0,0,0,${1-f.light})`;path(f.p.map(project));ctx.fill();}
-   ctx.restore();
+   if (face.light<1) {
+    ctx.fillStyle=`rgba(0,0,0,${1-face.light})`;
+    ctx.fill();
+   }
   }
   if(canvas.closest('.shelf-item7')){
    let light=canvas.parentElement.querySelector('.book-edge-light');

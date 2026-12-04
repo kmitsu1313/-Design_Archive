@@ -200,8 +200,18 @@ function updateOrder(batch){
  });
 }
 let stableType=null,stableWidth=0,stableHeight=0,queued=false,settling=false,parked=false;
+let frameVisible = true, searchOpen = false;
+window.addEventListener('message', event => {
+ if (event.source !== parent || event.data?.type !== 'drc:sphere-visible') return;
+ frameVisible = event.data.visible;
+ if (frameVisible) wake();
+});
+window.addEventListener('drc:sphere-search', event => {
+ searchOpen = event.detail;
+ if (!searchOpen) wake();
+});
 function wake(){
- if(!queued&&ready&&!document.hidden&&!portalLeaving){if(parked){last=performance.now();parked=false;}queued=true;requestAnimationFrame(frame);}
+ if(frameVisible&&!searchOpen&&!queued&&ready&&!document.hidden&&!portalLeaving){if(parked){last=performance.now();parked=false;}queued=true;requestAnimationFrame(frame);}
 }
 for(const event of ['pointermove','pointerdown','pointerup','pointercancel','pointerover','pointerout','focusin','focusout','click','keydown','wheel','resize','blur','drc:sphere-attitude','drc:sphere-calibrate','drc:sphere-calibration-state','drc:sphere-disconnected','drc:select-category','drc:portal-reset']){
  window.addEventListener(event,wake,{passive:true});
@@ -209,7 +219,9 @@ for(const event of ['pointermove','pointerdown','pointerup','pointercancel','poi
 document.addEventListener('visibilitychange',wake);
 dialog.addEventListener('close',wake);
 function frame(now){
- queued=false;if(!ready||document.hidden||portalLeaving)return;
+ queued=false;
+ if (!frameVisible || searchOpen) { parked=true; return; }
+ if(!ready||document.hidden||portalLeaving)return;
  settling=false;
 if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),mob=w<650,camEnd=mob?1.5:3.15,R=M*.72,f=M*1.065,introTime=(now-start)*6.05/introDurationMs;
 const remoteFresh=remote.active&&now-remote.lastAt<=500;if(remote.active&&!remoteFresh){remote.active=false;remote.lastAttitude=null;}if(!reduced&&!dialog.open&&!drag)clock+=dt;

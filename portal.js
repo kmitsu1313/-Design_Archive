@@ -7,7 +7,9 @@ function sendViewport(frame){frame.contentWindow.postMessage({type:'drc:viewport
 frames.forEach(frame=>frame.addEventListener('load',()=>sendViewport(frame)));
 window.addEventListener('resize',()=>frames.forEach(sendViewport));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-function activate(target){frames.forEach(frame=>{const active=frame===target;frame.classList.toggle('active',active);frame.inert=!active;if(active)frame.removeAttribute('aria-hidden');else frame.setAttribute('aria-hidden','true');});}
+function activate(target){
+ sphere.contentWindow.postMessage({type:'drc:sphere-visible', visible:target===sphere}, '*');
+ frames.forEach(frame=>{const active=frame===target;frame.classList.toggle('active',active);frame.inert=!active;if(active)frame.removeAttribute('aria-hidden');else frame.setAttribute('aria-hidden','true');});}
 async function openAbout(){busy=true;about.warm();await about.ready;const requestId=++request;const prepared=new Promise(resolve=>waiting.set(requestId,resolve));introduction.contentWindow.postMessage({type:'drc:route',about:true,fromSphere:true,requestId},'*');await prepared;activate(introduction);await delay(1050);introduction.contentWindow.focus();busy=false;if(queuedReturn){const pending=queuedReturn;queuedReturn=null;await returnSphere(pending);}}
 async function returnSphere(event){busy=true;const fromAbout=event.source===introduction.contentWindow;if(!fromAbout){sphere.contentWindow.postMessage({type:'drc:reset-sphere',category:event.data.category},'*');await delay(50);}if(fromAbout)document.body.classList.add('returning-from-center');activate(sphere);sphere.contentWindow.focus();if(fromAbout){await Promise.allSettled(introduction.getAnimations().map(animation=>animation.finished));document.body.classList.remove('returning-from-center');introduction.contentWindow.postMessage({type:'drc:introduction-hidden'},'*');}busy=false;}
 window.addEventListener('message',async event=>{

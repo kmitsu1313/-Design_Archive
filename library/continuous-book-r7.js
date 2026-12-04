@@ -9,6 +9,9 @@ shelf=document.querySelector('#app .shelf9');if(shelf){const rect=shelf.getBound
 history.pushState(null,'','#detail/'+id);current='detail/'+id;selected7=referenceBooks.indexOf(book);document.body.classList.add('continuous-book-active');render7();scrollTo({top:0,behavior:'instant'});target=document.querySelector('#app .detail-object7 .model8');if(!target)return;target.style.visibility='hidden';
 const targetCanvas=target.querySelector('canvas');
 const to=target.getBoundingClientRect();
+// Size the bitmap once. Move the layer with transforms while retaining the projected aspect.
+Object.assign(stage.style,{width:to.width+'px',height:to.height+'px',transformOrigin:'0 0',
+ transform:'scale('+from.width/to.width+','+from.height/to.height+')'});
 const endAngle=Number(targetCanvas.dataset.angle||'-.43'),endTilt=Number(targetCanvas.dataset.tilt||'.06');
 if(shelf){
  const options={duration:1000,easing:ease9,fill:'forwards'};
@@ -25,11 +28,12 @@ await new Promise(resolve=>{
   if(!target.isConnected||scrollY>2){resolve();return;}
   start??=now;
   const t=Math.min(1,(now-start)/1200),e=t*t*t*(10+t*(-15+6*t));
-  for(const key of ['left','top','width','height'])stage.style[key]=(from[key]+(to[key]-from[key])*e)+'px';
+  const width=from.width+(to.width-from.width)*e,height=from.height+(to.height-from.height)*e;
+  stage.style.transform=`translate(${(to.left-from.left)*e}px,${(to.top-from.top)*e}px) scale(${width/to.width},${height/to.height})`;
   canvas.dataset.angle=String(angle+(endAngle-angle)*e);
   canvas.dataset.tilt=String(tilt+(endTilt-tilt)*e);
   if(t===1){resolve();return;}
-  mesh8(canvas,book);
+  mesh8(canvas,book,width/height);
   requestAnimationFrame(step);
  }
  requestAnimationFrame(step);

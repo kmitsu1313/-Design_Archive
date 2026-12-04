@@ -25,6 +25,8 @@ body.shelf-home-only>footer{display:none!important}
 #center-introduction{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#fff;color:#555b5e;overflow:hidden;box-sizing:border-box;animation:center-introduction-in .65s var(--ease7,ease) both}
 /* The panel covers the viewport; its blur should fade on the same layer. */
 #center-introduction { -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px); }
+/* The dedicated introduction frame has only a blank page behind its panel. */
+html.introduction-only #center-introduction { -webkit-backdrop-filter:none; backdrop-filter:none; }
 #center-introduction::backdrop { background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
 /* Keep the entrance effects available to play backwards when the dialog closes. */
 @media (prefers-reduced-motion:no-preference) {
@@ -84,10 +86,11 @@ body > .drc-navigation{left:var(--drc-nav-right-edge,96.9vw)!important}
   from { opacity:var(--search-backdrop-opacity,1); }
   to { opacity:0; }
 }
+/* Keep one stationary blur behind the sliding search panel. */
+#search-dialog.cross-search9 {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
 #sphere-search[data-search-closing]::backdrop {
-  background-color:transparent;
-  -webkit-backdrop-filter:blur(0);
-  backdrop-filter:blur(0);
-  transition:background-color 180ms ease-out, backdrop-filter 180ms ease-out,
-             -webkit-backdrop-filter 180ms ease-out;
+  animation:search-backdrop-out 180ms ease-out both;
 }
