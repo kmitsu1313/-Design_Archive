@@ -24,8 +24,8 @@ function thumbnail(src) {
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let mode='intro',selected=null,yaw=-.8,pitch=-.1,last=0,start=0,transition=0,from=0,to=0,mix=0,drag=null,moved=false,ready=false,entryFocus={x:0,y:0},portalLeaving=false;
-let gestureUntil=0,sphereZoom=1;
-const gestureFresh=()=>performance.now()<gestureUntil;
+let gestureUntil=0,sphereZoom=1,gestureEnabled=false;
+const gestureFresh=()=>gestureEnabled||performance.now()<gestureUntil;
 const remote={active:false,lastAt:0,lastAttitude:null,deviceYaw:0,devicePitch:0,deviceRoll:0,calibrating:false};
 function shortestAngle(value){return ((value+180)%360+360)%360-180;}
 function setRemoteBaseline(attitude){remote.deviceYaw=attitude.r||0;remote.devicePitch=attitude.p;remote.deviceRoll=attitude.r||0;}
@@ -316,7 +316,7 @@ else parked=true;
 
 // Narrow input adapter shared by Leap and future accessibility controls.
 const normalizedAngle=value=>Math.atan2(Math.sin(value),Math.cos(value));
-const gestureReady=()=>ready&&mode!=='intro'&&!transition&&!searchOpen&&frameVisible&&!portalLeaving&&!document.hidden&&!remote.calibrating;
+const gestureReady=()=>ready&&mode!=='intro'&&!transition&&!searchOpen&&frameVisible&&!portalLeaving&&!document.hidden&&!remote.calibrating&&!drag;
 function gestureFocus(id){
  for(let i=0;i<items.length;i++){
   const item=items[i],focused=i===id;
@@ -327,6 +327,7 @@ function gestureFocus(id){
 window.DRCSphere=Object.freeze({
  getState(){return{mode:dialog.open?'detail':mode,category:selected,ready:gestureReady(),transitioning:Boolean(transition),yaw,pitch,zoom:sphereZoom,searchOpen,visible:frameVisible&&!portalLeaving};},
  setHandPresent(present){gestureUntil=present?performance.now()+350:0;wake();},
+ setGestureEnabled(enabled){gestureEnabled=Boolean(enabled);if(!enabled)gestureUntil=0;wake();},
  targets(){
   if(!gestureReady()||dialog.open)return[];
   const camera=Math.min(space.clientWidth,space.clientHeight)*.72*(space.clientWidth<650?1.5:3.15)/sphereZoom;
@@ -352,6 +353,7 @@ window.DRCSphere=Object.freeze({
   else return false;
   gestureFocus(null);wake();return true;
  },
+ openDetail(id){if(!gestureReady()||mode!=='sphere'||dialog.open)return false;const item=Number.isInteger(id)?items[id]:null;if(!item||!item.visible||!item.interactive||item.placeholder)return false;showDetail(item,item.el);gestureFocus(null);wake();return true;},
  back(){if(!gestureReady())return false;gestureFocus(null);if(dialog.open)closeDetail();else if(mode==='category')returnSphere();else return false;wake();return true;},
  reset(){if(!gestureReady())return false;if(dialog.open)closeDetail();if(mode==='category')returnSphere();yaw=-.8;pitch=-.1;sphereZoom=1;gestureFocus(null);wake();return true;}
 });
@@ -360,7 +362,3 @@ window.DRCSphere=Object.freeze({
 Promise.all(introImages).then(()=>{ready=true;wake();});
 if(new URLSearchParams(location.search).get('device')==='1'){const deviceScript=document.createElement('script');deviceScript.src='remote-control.js';document.head.append(deviceScript);}
 })();
-
-
-
-

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>球体手势 · 实时监控</title>
+<style>
+:root{font:13px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#e7eee4;background:#111611;color-scheme:dark}*{box-sizing:border-box}body{margin:0}header{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid #334031}header strong{font-size:18px;font-weight:500}header span{color:#a2b09b;font-size:12px}a{color:#c9dfb9;text-underline-offset:3px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 328px;min-height:calc(100vh - 65px)}.preview{padding:15px;display:flex;flex-direction:column;gap:8px}.preview small{color:#93a38c}iframe{width:100%;flex:1;min-height:680px;border:1px solid #354330;border-radius:10px;background:white}.stats{padding:16px 16px 22px;border-left:1px solid #334031}.card{padding:14px;margin-bottom:12px;border:1px solid #34402f;border-radius:10px;background:#1a2219}.card h2{font-size:13px;font-weight:500;color:#d2e3c8;margin:0 0 9px}.rows{display:grid;grid-template-columns:1fr auto;gap:6px 8px;color:#a7b59f}.rows output{color:#f1f7ed;text-align:right;font-variant-numeric:tabular-nums}.state{display:block;padding:7px 9px;background:#283624;border-radius:5px;color:#c4d8b7;margin-bottom:10px}.muted{color:#8c9c84;font-size:11px}.danger{color:#ffb6a7}canvas{display:block;width:100%;height:200px;background:#101710;border-radius:7px;margin-top:10px}progress{width:100%;height:7px;accent-color:#99ba7b}.log{white-space:pre-wrap;overflow-wrap:anywhere;color:#c3cdbd;font-size:11px;margin:0;max-height:120px;overflow:auto}.instructions{margin:0;font-size:12px;color:#aab8a1}.dot{width:7px;height:7px;border-radius:50%;background:#75856d;display:inline-block;margin-right:6px}.online .dot{background:#b4d98d}@media(max-width:1050px){.layout{grid-template-columns:1fr}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:0}.card{margin:0}iframe{min-height:700px}}@media(max-width:600px){header{gap:10px;align-items:start}.stats{display:block}.card{margin-bottom:12px}}
+.layout{height:calc(100vh - 80px);min-height:0}.preview{min-height:0}iframe{min-height:0}.stats{overflow:auto}@media(max-width:1050px){.layout{height:auto}.preview{height:80vh;min-height:580px}.stats{overflow:visible}}
+</style></head><body>
+<header><div><strong>球体手势 · 实时监控</strong><br><span>小幅倾斜转向 · 握拳停转 · 张手继续 · 连续双抓看详情</span></div><a href="/sphere/index.html" target="_blank" rel="noopener">独立打开首页 ↗</a></header>
+<main class="layout"><section class="preview"><small>正在运行的本地首页；球体以外的页面暂停手势控制。</small><iframe title="Design Archive 首页实时预览" src="/"></iframe></section>
+<aside class="stats">
+<section class="card"><h2>网页运行状态</h2><span class="state" id="browser-state"><i class="dot"></i>等待网页心跳</span><div class="rows"><span>当前页面</span><output id="mode">—</output><span>页面刷新率</span><output id="web-fps">—</output><span>球体 yaw / pitch</span><output id="pose">—</output><span>当前操作</span><output id="action">—</output></div><p class="muted" id="web-message"></p></section>
+<section class="card"><h2>Leap 2 · 官方服务数据</h2><span class="state" id="device-state">等待追踪服务</span><div class="rows"><span>设备采样</span><output id="device-fps">—</output><span>识别手数</span><output id="hands">—</output><span>数据距今</span><output id="age">—</output><span>左右 / 前后倾角</span><output id="angles">—</output><span>实际输出角速度</span><output id="speed">—</output></div><p class="muted">抓握强度</p><progress id="grab" max="1" value="0"></progress><canvas id="skeleton" width="560" height="380" aria-label="来自官方SDK的实时手骨架"></canvas><p class="muted">此处读取 LeapC 的手骨架和状态；可同时打开官方 Control Panel 核对。</p></section>
+<section class="card"><h2>动作说明</h2><p class="instructions">先自然张手，等待自动校准。左右、前后轻微倾斜即可转球，无需翻掌。握拳立即停转，张手继续；在约一秒内完成两次独立抓握，打开高亮资料。详情打开后手势暂停，关闭预览再继续。</p></section>
+<section class="card"><h2>线上站点与页面错误</h2><div class="rows"><span>线上可达性</span><output id="upstream">检测中</output><span>探测耗时</span><output id="upstream-ms">—</output></div><p class="muted">线上探测每 20 秒一次；本地网页与设备状态每 0.4 秒刷新。</p><pre class="log" id="errors">尚无页面错误</pre></section>
+</aside></main>
+<script>
+(() => {
+ 'use strict';
+ const $=id=>document.getElementById(id),canvas=$('skeleton'),ctx=canvas.getContext('2d');
+ const put=(id,value)=>$(id).textContent=value;
+ const number=(value,digits=1)=>Number.isFinite(value)?value.toFixed(digits):'—';
+ function draw(hands){
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#293b25';ctx.lineWidth=1;
+  for(let x=0;x<canvas.width;x+=56){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();}
+  for(let y=0;y<canvas.height;y+=54){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
+  const project=p=>[canvas.width/2+p[0]*1.2,canvas.height-(p[1]-70)*.8];
+  for(const hand of hands){
+   ctx.strokeStyle=hand.type==='right'?'#b8df8f':'#89c8d4';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=4;
+   for(const finger of hand.fingers||[]){ctx.beginPath();finger.forEach((p,i)=>{const q=project(p);if(i)ctx.lineTo(...q);else ctx.moveTo(...q);});ctx.stroke();}
+   const palm=project(hand.palmPosition);ctx.beginPath();ctx.arc(...palm,9,0,Math.PI*2);ctx.fill();
+  }
+  if(!hands.length){ctx.fillStyle='#819677';ctx.font='22px sans-serif';ctx.textAlign='center';ctx.fillText('把自然张开的手放入识别区',canvas.width/2,canvas.height/2);}
+ }
+ async function refresh(){
+  try{
+   const response=await fetch('/__leap/status',{cache:'no-store'});if(!response.ok)throw Error('状态接口 '+response.status);
+   const data=await response.json(),device=data.device||{},web=data.browser||{},frame=data.frame||{},site=data.site||{};
+   put('browser-state',web.online?'网页心跳正常':'网页未就绪或已暂停');$('browser-state').classList.toggle('online',Boolean(web.online));
+   put('mode',({sphere:'首页球体',intro:'入场动画',category:'分类（暂停手势）',detail:'资料详情（暂停手势）'})[web.mode]||web.mode||'—');
+   put('web-fps',number(web.fps,0)+' fps');put('pose',number(web.yaw,2)+' / '+number(web.pitch,2));put('action',web.gesture==='grab'?'握拳暂停':web.lastAction?.type==='open-detail'?'双抓打开详情':web.lastAction?.type==='tilt'?'倾斜控制':'待机');
+   put('web-message',web.message||'等待首页加载');put('device-state',device.error||(!device.connected?'服务未连接':device.tracking?'设备追踪中':'服务已连接，等待设备'));
+   put('device-fps',number(device.fps)+' fps');put('hands',device.hands||0);put('age',number(frame.age_ms)+' ms');
+   put('angles',number(web.roll)+'° / '+number(web.pitchOffset)+'°');put('speed',number((web.yawRate||0)*180/Math.PI)+'°/s / '+number((web.pitchRate||0)*180/Math.PI)+'°/s');
+   const hands=frame.hands||[];$('grab').value=hands[0]?.grabStrength||0;draw(hands);
+   put('upstream',site.ok?'可访问 · '+site.status:site.ok===false?'暂不可达':'检测中');put('upstream-ms',site.ms==null?'—':site.ms+' ms');
+   put('errors',(data.events||[]).map(e=>new Date(e.at*1000).toLocaleTimeString()+' '+e.message).join('\n')||'尚无页面错误');
+  }catch(error){put('browser-state','监控连接已断开');put('errors',String(error.message));}
+  setTimeout(refresh,400);
+ }
+ refresh();
+})();
+</script></body></html>

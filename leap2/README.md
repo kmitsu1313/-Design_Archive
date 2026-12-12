@@ -1,80 +1,71 @@
-# Leap Motion Controller 2 球形馆藏交互
+# Leap 2 首页球体与实时监控
 
-本分支 `exhibit-leap2` 从主分支提交 `05d610cd98164682930a15197fbff40e69bf2056` 开始开发。第一阶段接管球形馆藏、分类浏览和资料预览，随后再扩展到整站。保留鼠标、触摸和原有 ESP32 输入。
+当前本地开发分支：fix/leap-sphere-live。控制范围是首页球体；双抓可直接打开高亮资料的详情，详情和分类中暂停手势。主分支与 Trae 原来的 8765 程序均未改动。
 
-## 第一次使用
+## 启动与第一次使用
 
-1. 在展览电脑安装 [Ultraleap Hyperion](https://www.ultraleap.com/downloads/leap-motion-controller-2/)。用 USB 3 数据线连接 Leap Motion Controller 2，在官方 Control Panel / Visualizer 里确认能看到手部追踪。
-2. 设备放在屏幕前，黑色亮面朝上、线缆朝远离使用者的方向。初次调试把手放在设备上方约 20–40 cm；根据实际屏幕和展台再调位置。[官方桌面摆放说明](https://docs.ultraleap.com/hand-tracking/desktop-setup.html)。
-3. 电脑需要 **Windows、64 位 Python 3.10 或以上版本**。网页本身不需要 npm、Unity 或 TouchDesigner。
-4. 双击本目录的 `start.cmd`。启动器同时提供本地网页和手部数据桥接，自动打开 `http://127.0.0.1:8080/`。使用 Chrome 或 Edge，点击右下角的“连接手势”。保持启动窗口运行。
-5. 等待原有入场动画结束，张开手掌约 0.2 秒，开始操作。第一次出现时保持捏合或握拳不会触发选择，必须先张手。
+1. 用 USB 3 数据线接好 Leap Motion Controller 2，安装 Ultraleap Hyperion。官方 Control Panel / Visualizer 应能识别设备。官方安装说明：https://docs.ultraleap.com/hand-tracking/desktop-setup.html
+2. 双击项目里的 leap-portal-bridge/start.cmd；也可以在项目根目录运行 python leap-portal-bridge/server.py。
+3. 启动器打开 http://localhost:8766/__leap/dashboard。左边是实际网站，右边显示设备采样、手骨架、抓握强度、实际输出角速度、网页心跳和错误。
+4. 等待原有入场动画结束，将手放在镜头范围内，手掌保持自然张开约半秒，自动建立自然手姿零点。无需翻转手掌。
+5. 如果左右或前后方向与预期相反，在球体页面右下角勾选“左右反向”或“前后反向”。直接用灵敏度滑块调整速度；不需要编辑源码。
 
-手势数据只经过本机的 Hyperion、LeapC 和浏览器。服务器仅绑定 `127.0.0.1`。本版本不需要付费 API、云端识别服务或额外 Python 包。
+默认使用 8766 端口，避免与 Trae 已有的 8765 程序混淆。本次请使用 8766 入口。
 
-如果启动器找不到 LeapC.dll，可在项目根目录运行：
+## 你指定的动作
 
-```powershell
-python leap2/server.py --dll "C:\Program Files\Ultraleap\LeapSDK\lib\x64\LeapC.dll"
-```
-
-请将路径换成电脑上实际安装的 **64 位 LeapC.dll**，不要从其他下载站寻找 DLL。若提示端口占用，先关闭此前启动的本项目服务或另一个使用 6437 端口的桥接程序。
-
-## 第一阶段的操作
-
-| 动作 | 球体 | 分类 | 资料详情 |
-| --- | --- | --- | --- |
-| 张开一只手，左右、上下平移 | 左右、上下旋转，可连续转动整圈 | 平移浏览资料 | 在可滚动内容内平移 |
-| 停止移动 | 停止拨动，目标保持高亮 | 目标保持高亮 | 停止滚动 |
-| 双手张开并拉开 / 靠拢 | 放大 / 缩小，有限幅 | 暂不使用 | 暂不使用 |
-| 拇指、食指捏合约 0.12 秒 | 进入中央目标所属分类 | 打开中央目标详情 | 暂不使用 |
-| 握拳约 0.45 秒 | 保持当前球体 | 返回球体 | 返回分类 |
-| 手离开识别区 | 短暂惯性后恢复待机 | 暂停手势 | 暂停手势 |
-
-中央圆点表示瞄准方向，带描边的资料是将被选中的目标。选择带有距离迟滞和短暂停留要求；必须松开手势才能再次确认或返回。缩放时只处理双手距离，避免球体同时乱转。控制面板可以调整灵敏度或复位球体。
-
-设备断开、追踪帧中断、切换手、打开搜索、切换到其他页面和重新连接时，输入基准及手势状态都会清理；过渡动画中不处理确认。重新识别后先张手，再继续操作。
-
-## 没有设备时检查效果
-
-```powershell
-python leap2/server.py --simulate
-```
-
-打开网页后点“模拟体验”。在控制面板的小区域移动鼠标模拟手掌，点“捏合选取”“握拳返回”模拟动作，使用加减按钮检查缩放。界面始终标明模拟状态；这不代表设备已经连接或完成真机验收。
-
-## 改动范围与后续接法
-
-| 文件 | 作用 |
+| 动作 | 响应 |
 | --- | --- |
-| `sphere/experience.js` | 增加 `window.DRCSphere` 输入接口、缩放和手势聚焦；保留原有渲染与输入 |
-| `sphere/index.html` | 加载三个手势文件 |
-| `sphere/hand-input.js` | 独立识别层：校验数据、稳定主手、平滑、增量、防误触、输出动作意图 |
-| `sphere/hand.js` | 数据连接、自动重连、球体动作适配、聚焦、操作提示与明确标注的模拟模式 |
-| `sphere/hand.css` | 控制面板、中央标记、选中描边与确认反馈 |
-| `leap2/server.py` | 从已安装的 LeapC 读取数据，向网页输出手掌坐标、捏合和抓握数据；本地静态服务器 |
+| 手掌向左／右轻微倾斜 | 球体向相应方向持续转动 |
+| 手掌轻微后仰／前趴 | 球体纵向转动 |
+| 握拳抓一次 | 立即停止，保持握拳期间不旋转 |
+| 五指重新张开 | 恢复倾斜控制 |
+| 抓—松—抓，约一秒内完成 | 直接打开中央高亮资料的详情 |
+| 保持长握、力度抖动、只闭合很短一下 | 不会当成双抓 |
+| 手丢失、数据停止、离开首页球体 | 停止输出，不保留旧转速 |
+| 关闭详情后重新张手 | 重新确认自然手姿，再控制球体 |
 
-第二阶段再接入 `library/` 以及网站其他页面：保留 `hand-input.js`，为活动页面实现点击目标、滚动容器、返回、拖动等动作适配，并通过外层 portal 管理 iframe 之间的输入归属。本阶段没有改动 `library/`、手机端或硬件固件，也没有实现通用桌面鼠标控制。
+自然位置有约 3° 死区；在约 3–18° 小幅倾斜内平滑调速，避免原来的 10/30/70° 每秒硬跳档。超出 35° 的大倾斜会暂停并提示回正。默认速度较低，第一次确认方向后再提高灵敏度。
 
-`drc:hand-action` 事件包含动作类型和来源，便于后续调试与扩展。不要简单向整站派发合成滚轮事件：浏览器不会因为收到合成 wheel 自动滚动，实际应操作正确的滚动容器。
+双抓需要两次独立、持续约 90ms 的抓握，中间至少约 75ms 的张手，第二次在约 900ms 内完成。首次进入时已经握拳不会触发详情；必须先张手校准。
 
-## 技术依据与验证
+进入详情后，手势暂停，不会操纵详情滚动或其他网页。关闭详情请使用原页面的关闭按钮。
 
-- [Ultraleap LeapC API](https://docs.ultraleap.com/api-reference/tracking-api/)：原生追踪服务、消息与数据结构。
-- [官方 Unity LeapC 绑定](https://github.com/ultraleap/UnityPlugin/blob/main/Packages/Tracking/Core/Runtime/Plugins/LeapCSharp/LeapC.cs)：核对 Windows 64 位下的 pack=1 ABI、字段布局、事件和函数声明。本目录桥接代码未打包或重新分发官方运行库。
-- [官方浏览器桥接项目](https://github.com/ultraleap/UltraleapTrackingWebSocket)：现有 LeapJS 协议的参考。本项目使用所需的手部字段；不提供完整 LeapJS 协议、旧版内置手势或 VR 支持。
+## 后端观测的内容
 
-不依赖额外包的测试：
+- 设备侧：直接从 Hyperion 的 LeapC API 读取手数、帧率、掌面法线、抓握强度与手骨架。
+- 网页侧：前端约每 300ms 回传页面状态、yaw/pitch、角速度、抓握阶段、帧率和错误，后端据此判断网页是否仍在运行。
+- 站点侧：每 20 秒探测 GitHub Pages 的状态码和耗时。在线探测失败与本地网页运行状态分别显示。
+- 右侧监控约每 400ms 更新；手势数据通过 SSE 约 60Hz 传输，在网页渲染循环里按时间积分转动。
+- 原始骨架图使用官方 SDK 的追踪数据。它不是官方 Control Panel 窗口的录屏；官方窗口可同时打开核对。
 
-```powershell
-node --test tests/hand-input.test.cjs
-python -m unittest discover -s tests -p test_leap_bridge.py -v
-```
+优先读取本地项目的网页和资源，未检出的资料才从线上补取。本分支文件需保留原有目录结构，不能只将 server.py 单独移到其他文件夹。
 
-可选浏览器检查需要另外安装 Playwright。使用本地文件响应和模拟 WebSocket，在浏览器里验证真实页面，不需要设备：
+## 针对 Trae 原桥接的修正
 
-```powershell
-node --test tests/leap-browser.test.cjs
-```
+- LeapC 的正常超时码修正为 0xE2010004。
+- 补齐 pack=1 的 LEAP_CONNECTION_MESSAGE.device_id，64 位结构体长度为 20 字节。
+- 配置 Desktop 模式和后台帧，读取到数据后再报告连接状态。
+- 无手帧立即清除输入；超过约 150ms 未收到新数据即停转。
+- 控制器固定使用同一只主手，换手或重新识别时重新确认零点。
+- 单次抓握、张手恢复和双抓进入详情使用独立状态判定，避免持续握拳重复触发。
+- 前端直接驱动球体角速度，保留原有 ESP32 协议，避免把手部操作继续塞进旧分档转速。
 
-自动化检查不能替代真机测试。接上设备后仍须检查双手识别、坐标方向、不同站位的灵敏度、误触和长时间运行，并按实际展台调整参数。
+运行环境：Windows、64 位 Python 3.10+、现代 Chrome / Edge；不需要 pip 包。
+
+## 验证与后续调节
+
+自动化检查：
+
+    node --test tests/hand-input.test.cjs tests/tilt-control.test.cjs
+    python -m unittest discover -s tests -p "test_*bridge.py" -v
+
+浏览器检查需要 Playwright：
+
+    node --test tests/leap-browser.test.cjs
+
+此环境已经实连官方追踪服务并读到约 117fps 的数据；当时没有手进入画面，所以不将其视为真人抓握和倾斜的验收。最终应由使用者确认轻微倾斜的方向、暂停是否及时、双抓节奏是否舒适，再按展台位置微调。
+
+技术依据：
+https://docs.ultraleap.com/api-reference/tracking-api/
+https://github.com/ultraleap/UnityPlugin/blob/main/Packages/Tracking/Core/Runtime/Plugins/LeapCSharp/LeapC.cs

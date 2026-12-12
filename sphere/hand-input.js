@@ -125,5 +125,105 @@
     const current = eligible.find(item => item.id === currentId);
     return current && score(current) <= score(best) + 22 ? current : best;
   }
-  return { Controller, validHands, chooseTarget };
+
+  // Small-angle tilt control with an explicit open/closed-hand state machine.
+  class TiltController {
+    constructor() { this.reset(); }
+    reset() {
+      this.id = null; this.time = null; this.baseline = null; this.filtered = null;
+      this.armSince = null; this.armed = false; this.closeSince = null;
+      this.closeLatched = false; this.countedClose = false; this.openSince = null;
+      this.firstGrabAt = null; this.rates = [0, 0]; this.lastAngles = null;
+    }
+    calibrate() { this.reset(); }
+    update(frame, now, context) {
+      const result = { actions: [], present: false, armed: false, paused: true, phase: 'waiting',
+        kind: '', progress: 0, grabCount: 0, roll: 0, pitch: 0, yawRate: 0, pitchRate: 0 };
+      if (!context?.enabled || !Number.isFinite(now)) { this.reset(); return result; }
+      const hands = validHands(frame).filter(hand => {
+        const original = frame.hands.find(h => h.id === hand.id);
+        const normal = original?.palmNormal || original?.normal;
+        if (!Array.isArray(normal) || normal.length !== 3 || !normal.every(Number.isFinite) || Math.hypot(...normal) < .5) return false;
+        hand.normal = normal.slice();
+        return true;
+      });
+      if (!hands.length) { this.reset(); return result; }
+      const hand = hands.find(h => h.id === this.id) || hands.find(h => h.type === 'right') || hands[0];
+      const changed = hand.id !== this.id || this.time === null || now - this.time > 200 || now < this.time;
+      if (changed) { this.reset(); this.id = hand.id; this.time = now; }
+      const dt = clamp(now - this.time, 1, 60);
+      this.time = now;
+      result.present = true; result.handId = hand.id;
+      const [nx, ny, nz] = hand.normal;
+      const angles = [Math.atan2(nx, -ny) * 180 / Math.PI, Math.atan2(nz, Math.hypot(nx, ny)) * 180 / Math.PI];
+      const difference = (a, b) => ((a - b + 180) % 360 + 360) % 360 - 180;
+      const open = hand.grab <= .32;
+      const closing = hand.grab >= .55;
+      if (!this.armed) {
+        const stable = this.lastAngles && angles.every((angle, i) => Math.abs(difference(angle, this.lastAngles[i])) < 2);
+        if (open && (stable || !this.lastAngles)) {
+          if (this.armSince === null) this.armSince = now;
+          if (now - this.armSince >= 220) {
+            this.armed = true;
+            this.baseline = angles.slice();
+            this.filtered = angles.slice();
+          }
+        } else this.armSince = null;
+        this.lastAngles = angles.slice();
+        result.armed = this.armed;
+        result.phase = this.armed ? 'neutral' : 'arming';
+        return result;
+      }
+      result.armed = true;
+      if (this.firstGrabAt !== null && now - this.firstGrabAt > 900) this.firstGrabAt = null;
+      if (hand.grab >= .75 && !this.closeLatched) {
+        this.closeLatched = true; this.closeSince = now; this.countedClose = false; this.openSince = null;
+      }
+      if (this.closeLatched && !this.countedClose && hand.grab >= .75 && now - this.closeSince >= 90) {
+        this.countedClose = true;
+        if (this.firstGrabAt !== null && now - this.firstGrabAt <= 900) {
+          result.actions.push({ type: 'open-detail' });
+          this.firstGrabAt = null;
+          result.grabCount = 2;
+        } else {
+          this.firstGrabAt = now;
+          result.grabCount = 1;
+        }
+      }
+      if (open) {
+        if (this.openSince === null) this.openSince = now;
+        if (now - this.openSince >= 75) {
+          this.closeLatched = false; this.countedClose = false; this.closeSince = null;
+        }
+      } else this.openSince = null;
+      result.grabCount = result.grabCount || (this.firstGrabAt === null ? 0 : 1);
+      result.progress = this.firstGrabAt === null ? 0 : clamp(1 - (now - this.firstGrabAt) / 900, 0, 1);
+      if (closing || !open || this.closeLatched || this.openSince === null || now - this.openSince < 75) {
+        this.rates = [0, 0];
+        this.filtered = angles.slice();
+        result.phase = 'paused'; result.kind = 'grab';
+        return result;
+      }
+      const alpha = 1 - Math.exp(-dt / 55);
+      this.filtered = angles.map((angle, i) => this.filtered[i] + difference(angle, this.filtered[i]) * alpha);
+      const offset = this.filtered.map((angle, i) => difference(angle, this.baseline[i]));
+      result.roll = offset[0]; result.pitch = offset[1];
+      if (Math.hypot(...offset) > 35) {
+        this.rates = [0, 0];
+        result.phase = 'angle-limit';
+        return result;
+      }
+      const speed = degrees => {
+        const u = clamp((Math.abs(degrees) - 3) / 15, 0, 1);
+        if (u === 0) return 0;
+        return Math.sign(degrees) * Math.pow(u, 1.35) * 28 * Math.PI / 180;
+      };
+      result.yawRate = speed(offset[0]);
+      result.pitchRate = speed(offset[1]);
+      result.paused = false;
+      result.phase = result.yawRate || result.pitchRate ? 'tilting' : 'neutral';
+      return result;
+    }
+  }
+  return { Controller, TiltController, validHands, chooseTarget };
 });

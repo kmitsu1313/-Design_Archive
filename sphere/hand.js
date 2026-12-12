@@ -1,116 +1,104 @@
 (() => {
   'use strict';
   const sphere = window.DRCSphere;
-  const { Controller, chooseTarget } = window.DRCHandInput || {};
-  if (!sphere || !Controller) return;
-  const input = new Controller();
+  const { TiltController, chooseTarget } = window.DRCHandInput || {};
+  if (!sphere || !TiltController || window.DRCLeap) return;
+  const config = window.DRCLeapConfig || {};
+  const input = new TiltController();
   const dock = document.createElement('aside');
   dock.className = 'leap-dock';
-  dock.setAttribute('aria-label', 'Leap Motion 2 手势控制');
+  dock.setAttribute('aria-label', '首页球体手势控制');
   dock.innerHTML = [
-    '<div class="leap-heading"><strong>Leap 2</strong><span class="leap-status" role="status">未连接</span></div>',
+    '<div class="leap-heading"><strong>Leap 2 · 首页球体</strong><span class="leap-status" role="status">未连接</span></div>',
     '<div class="leap-actions"><button data-leap="connect">连接手势</button><button data-leap="demo">模拟体验</button><button data-leap="reset">球体复位</button></div>',
-    '<label class="leap-sensitivity">灵敏度 <input aria-label="手势灵敏度" type="range" min=".5" max="1.8" step=".1" value="1"></label>',
-    '<p class="leap-help">平移手掌拨动 · 双手拉开缩放<br>捏合选取 · 握拳返回</p>',
-    '<div class="leap-demo" hidden><div class="leap-pad">在此移动鼠标，模拟手掌</div>',
-    '<div class="leap-actions"><button data-leap="pinch">捏合选取</button><button data-leap="fist">握拳返回</button><button data-leap="smaller" aria-label="缩小球体">−</button><button data-leap="larger" aria-label="放大球体">＋</button></div></div>'
+    '<label class="leap-sensitivity">灵敏度 <input aria-label="手势灵敏度" type="range" min=".3" max="1.5" step=".1" value=".7"></label>',
+    '<div class="leap-actions"><button data-leap="calibrate">校准自然手姿</button></div>',
+    '<div class="leap-directions"><label><input type="checkbox" data-flip="roll">左右反向</label><label><input type="checkbox" data-flip="pitch">前后反向</label></div>',
+    '<p class="leap-help">小幅倾斜：控制转向 · 握拳：停转<br>张手：恢复 · 连续双抓：打开详情</p>',
+    '<div class="leap-demo" hidden><div class="leap-pad">移动鼠标模拟 ±16° 的轻微倾斜</div>',
+    '<div class="leap-actions"><button data-leap="grab">抓握一次</button><button data-leap="double-grab">连续双抓</button><button data-leap="pause">保持握拳</button></div></div>'
   ].join('');
-  const reticle = document.createElement('div');
-  reticle.className = 'leap-reticle';
-  reticle.hidden = true;
-  reticle.setAttribute('aria-hidden', 'true');
-  const targetLabel = document.createElement('div');
-  targetLabel.className = 'leap-target';
-  targetLabel.hidden = true;
-  document.body.append(dock, reticle, targetLabel);
+  document.body.append(dock);
+  const reticle = document.createElement('div'); reticle.className = 'leap-reticle'; reticle.hidden = true; reticle.setAttribute('aria-hidden','true');
+  const targetLabel = document.createElement('div'); targetLabel.className = 'leap-target'; targetLabel.hidden = true;
+  document.body.append(reticle, targetLabel);
   const status = dock.querySelector('.leap-status');
   const connectButton = dock.querySelector('[data-leap="connect"]');
   const demoButton = dock.querySelector('[data-leap="demo"]');
   const demoPanel = dock.querySelector('.leap-demo');
   const pad = dock.querySelector('.leap-pad');
   const sensitivity = dock.querySelector('input');
-  let socket = null, wantConnection = false, retryTimer = null, retries = 0;
-  let connection = 'disconnected', simulation = false, lastReceived = 0;
-  let lastOutput = { present: false, kind: '', progress: 0 };
-  let lastHandAt = 0, lastRender = performance.now(), velocity = [0, 0];
-  let target = null, targetSince = 0, frozenTarget = null;
-  let demoPose = 'open', demoUntil = 0, demoPosition = [0, 260, 0];
-  let lastFocusId = null, lastLabel = '', message = '未连接';
+  let transport = null, wantConnection = false, retryTimer = null, retries = 0;
+  let connection = 'disconnected', simulation = false, lastReceived = 0, lastFrameId = null, lastNewFrame = 0;
+  let output = { present: false, armed: false, kind: '', paused: true }, message = '未连接';
+  let demoAngles = [0, 0], demoPaused = false, lastGesture = '', demoGrabAt = -Infinity, demoDouble = false;
+  let lastRender = performance.now(), target = null, focusId = null, feedback = '', feedbackUntil = 0;
+  let errorMessage = '', lastAction = null, frameCount = 0, fps = 0, fpsStart = performance.now(), lastTelemetry = 0, posting = false;
 
   function setMessage(text) {
     message = text;
     if (status.textContent !== text) status.textContent = text;
   }
+  function enabled() {
+    const state = sphere.getState();
+    return state.ready && state.visible && state.mode === 'sphere' && !document.hidden;
+  }
   function clearInput() {
     input.reset();
-    lastOutput = { present: false, kind: '', progress: 0 };
-    velocity = [0, 0];
-    target = null;
-    frozenTarget = null;
-    lastFocusId = null;
-    sphere.focus(null);
+    output = { present: false, armed: false, kind: '' };
     sphere.setHandPresent(false);
-    document.body.classList.remove('leap-tracking');
+    sphere.focus(null);
+    target = null; focusId = null;
+  }
+  function activityLabel() {
+    const state = sphere.getState();
+    if (state.mode === 'intro') return '等待入场动画结束';
+    if (!state.visible || state.mode !== 'sphere') return '离开首页球体，手势已暂停';
+    if (!state.ready) return '页面切换中，手势已暂停';
+    if (errorMessage) return errorMessage;
+    if (!output.present) return '已连接，等待张手';
+    if (!output.armed) return '保持自然张手，正在校准';
+    if (output.phase === 'angle-limit') return '倾斜角度过大，请轻轻回正';
+    if (output.phase === 'paused') return output.grabCount ? '已停转 · 再抓一次打开详情' : '握拳停转，张手继续';
+    if (output.phase === 'neutral') return '已回正，球体静止';
+    return '轻微倾斜控制中';
   }
   function accept(frame, now = performance.now()) {
     lastReceived = now;
-    const state = sphere.getState();
-    const previousKind = lastOutput.kind;
-    lastOutput = input.update(frame, now, { mode: state.mode, enabled: state.ready && state.visible && !document.hidden });
-    if (lastOutput.present) lastHandAt = now;
-    document.body.classList.toggle('leap-tracking', lastOutput.present);
-    sphere.setHandPresent(lastOutput.present);
-    if (!lastOutput.present) {
-      frozenTarget = null;
-      if (frame.trackingActive === false) velocity = [0, 0];
-      return;
+    errorMessage = typeof frame.error === 'string' ? frame.error : '';
+    if (frame.trackingActive === false) { lastFrameId = null; clearInput(); return; }
+    if (frame.id !== undefined) {
+      if (frame.id !== lastFrameId) { lastFrameId = frame.id; lastNewFrame = now; }
+      else if (now - lastNewFrame > 200) { clearInput(); errorMessage = '追踪数据中断，已停止'; return; }
     }
-    if (lastOutput.kind) {
-      velocity = [0, 0];
-      if (lastOutput.kind === 'confirm' && previousKind !== 'confirm') frozenTarget = target;
-    } else frozenTarget = null;
-    const gain = Number(sensitivity.value);
-    if (!lastOutput.moving) velocity = [0, 0];
-    for (const action of lastOutput.actions) {
-      if (action.type === 'rotate') {
-        const dx = action.dx * .008 * gain, dy = action.dy * .008 * gain;
-        sphere.rotate(dx, dy);
-        velocity = [dx * 1000 / action.dt, dy * 1000 / action.dt];
-      } else if (action.type === 'pan') sphere.pan(action.dx * 3.5 * gain, -action.dy * 3.5 * gain);
-      else if (action.type === 'zoom') sphere.zoom(action.factor);
-      else if (action.type === 'confirm') {
-        const chosen = frozenTarget || target;
-        if (chosen && now - targetSince >= 160 && sphere.confirm(chosen.id)) {
-          ripple();
-          target = null;
-          frozenTarget = null;
-          input.reset();
-        }
-      } else if (action.type === 'back') {
-        if (sphere.back()) ripple();
-        input.reset();
+    output = input.update(frame, now, { mode: 'sphere', enabled: enabled() });
+    sphere.setHandPresent(output.present);
+    // Only a deliberate pair of separate grips may open a sphere item's detail.
+    for (const action of output.actions) {
+      if (action.type === 'open-detail' && enabled()) {
+        const chosen = chooseTarget(sphere.targets(), innerWidth, innerHeight, target?.id);
+        const applied = chosen && sphere.openDetail(chosen.id);
+        feedback = applied ? '已打开：' + chosen.title : '中央没有可打开的资料'; feedbackUntil = now + 1200;
+        if (!applied) continue;
+        lastAction = { type: 'open-detail', target: chosen.title, at: Date.now() };
+        clearInput();
+        window.dispatchEvent(new CustomEvent('drc:hand-action', { detail: { ...action, source: simulation ? 'simulation' : 'leap2' } }));
       }
-      window.dispatchEvent(new CustomEvent('drc:hand-action', { detail: { ...action, source: simulation ? 'simulation' : 'leap2' } }));
     }
-  }
-  function ripple() {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const pulse = document.createElement('div');
-    pulse.className = 'leap-ripple';
-    document.body.append(pulse);
-    pulse.addEventListener('animationend', () => pulse.remove(), { once: true });
-    setTimeout(() => pulse.remove(), 700);
+    lastGesture = output.kind;
   }
   function disconnect() {
     wantConnection = false;
     clearTimeout(retryTimer);
     retries = 0;
-    const old = socket;
-    socket = null;
+    const old = transport;
+    transport = null;
     old?.close();
     connection = 'disconnected';
     connectButton.textContent = '连接手势';
     clearInput();
+    sphere.setGestureEnabled(false);
+    errorMessage = '';
     setMessage('未连接');
   }
   function connect() {
@@ -118,51 +106,41 @@
     wantConnection = true;
     clearTimeout(retryTimer);
     clearInput();
+    errorMessage = '';
     connection = 'connecting';
-    connectButton.textContent = '断开连接';
-    setMessage('正在连接手势服务…');
+    connectButton.textContent = '停用手势';
+    setMessage('正在连接追踪服务…');
     let current;
-    try { current = new WebSocket('ws://127.0.0.1:6437/v6.json'); }
-    catch {
-      wantConnection = false;
-      connection = 'disconnected';
-      connectButton.textContent = '连接手势';
-      setMessage('请用本地启动器打开手势版');
-      return;
-    }
-    socket = current;
+    const sse = Boolean(config.stream);
+    try { current = sse ? new EventSource(config.stream) : new WebSocket('ws://127.0.0.1:6437/v6.json'); }
+    catch { disconnect(); setMessage('请通过本地启动器打开'); return; }
+    transport = current;
     current.addEventListener('open', () => {
-      if (socket !== current) return;
-      retries = 0;
-      connection = 'connected';
-      lastReceived = performance.now();
-      setMessage('已连接，等待手进入');
+      if (transport !== current) return;
+      connection = 'connected'; retries = 0;
+      lastReceived = performance.now(); lastFrameId = null; lastNewFrame = lastReceived;
+      setMessage('已连接，等待张手');
     });
     current.addEventListener('message', event => {
-      if (socket !== current || simulation) return;
+      if (transport !== current || simulation) return;
       try {
         const frame = JSON.parse(event.data);
         if (!Array.isArray(frame.hands)) return;
         accept(frame);
-        if (frame.error) setMessage(frame.error);
-        else if (sphere.getState().mode === 'intro') setMessage('入场动画播放中');
-        else if (!sphere.getState().visible) setMessage('球体控制已暂停');
-        else if (lastOutput.present) setMessage(lastOutput.armed ? '手势控制中' : '请先张开手掌');
-        else setMessage('已连接，等待手进入');
-      } catch { /* A malformed message must not disturb the next tracking frame. */ }
+        setMessage(activityLabel());
+      } catch { /* Ignore malformed packets; keep a strict stale-frame timeout. */ }
     });
-    current.addEventListener('close', () => {
-      if (socket !== current) return;
-      socket = null;
+    const lost = () => {
+      if (transport !== current) return;
+      transport = null;
+      current.close();
       clearInput();
       connection = 'disconnected';
-      if (!wantConnection) return;
-      setMessage('服务未连接，正在重试');
-      retryTimer = setTimeout(connect, Math.min(1000 * 2 ** retries++, 10000));
-    });
-    current.addEventListener('error', () => {
-      if (socket === current) setMessage('请先运行 Leap 2 启动器');
-    });
+      setMessage('连接已中断，球体已停止');
+      if (wantConnection) retryTimer = setTimeout(connect, Math.min(500 * 2 ** retries++, 5000));
+    };
+    current.addEventListener('error', lost);
+    if (!sse) current.addEventListener('close', lost);
   }
   function startDemo() {
     disconnect();
@@ -170,9 +148,7 @@
     connection = 'simulation';
     demoPanel.hidden = false;
     demoButton.textContent = '退出模拟';
-    setMessage('模拟模式 · 未使用设备');
-    demoPose = 'open';
-    demoUntil = 0;
+    demoPaused = false;
   }
   function stopDemo() {
     simulation = false;
@@ -180,82 +156,81 @@
     demoPanel.hidden = true;
     demoButton.textContent = '模拟体验';
     clearInput();
+    sphere.setGestureEnabled(false);
     setMessage('未连接');
   }
   dock.addEventListener('pointerdown', event => event.stopPropagation());
   dock.addEventListener('click', event => {
     event.stopPropagation();
     const action = event.target.closest('[data-leap]')?.dataset.leap;
-    if (action === 'connect') {
-      if (wantConnection) disconnect(); else connect();
-    } else if (action === 'demo') {
-      if (simulation) stopDemo(); else startDemo();
-    } else if (action === 'reset') { velocity = [0, 0]; input.reset(); sphere.reset(); }
-    else if (action === 'pinch' && simulation) { demoPose = 'pinch'; demoUntil = performance.now() + 250; }
-    else if (action === 'fist' && simulation) { demoPose = 'fist'; demoUntil = performance.now() + 650; }
-    else if (action === 'smaller') sphere.zoom(.9);
-    else if (action === 'larger') sphere.zoom(1.1);
+    if (action === 'connect') { if (wantConnection) disconnect(); else connect(); }
+    else if (action === 'demo') { if (simulation) stopDemo(); else startDemo(); }
+    else if (action === 'reset' && enabled()) { input.reset(); sphere.reset(); }
+    else if (action === 'calibrate') { input.calibrate(); clearInput(); feedback = '请保持自然张手'; feedbackUntil = performance.now() + 1000; }
+    else if (action === 'grab' || action === 'double-grab') { demoGrabAt = performance.now(); demoDouble = action === 'double-grab'; }
+    else if (action === 'pause') {
+      demoPaused = !demoPaused;
+      event.target.textContent = demoPaused ? '张开手掌' : '保持握拳';
+    }
   });
   pad.addEventListener('pointermove', event => {
-    const bounds = pad.getBoundingClientRect();
-    demoPosition = [(event.clientX - bounds.left - bounds.width / 2) * 1.3, 260 - (event.clientY - bounds.top - bounds.height / 2) * 1.3, 0];
+    const r = pad.getBoundingClientRect();
+    demoAngles = [(event.clientX - r.left - r.width / 2) / r.width * 32, (r.height / 2 - event.clientY + r.top) / r.height * 32];
   });
-  window.addEventListener('blur', () => { if (!simulation) clearInput(); });
+  addEventListener('blur', clearInput);
   document.addEventListener('visibilitychange', clearInput);
-  window.addEventListener('pagehide', disconnect);
+  addEventListener('pagehide', disconnect);
+  addEventListener('error', event => { errorMessage = String(event.message || '页面错误').slice(0, 180); });
+  addEventListener('unhandledrejection', event => { errorMessage = String(event.reason?.message || event.reason || '异步错误').slice(0, 180); });
 
+  function telemetry(now) {
+    if (!config.telemetry || posting || now - lastTelemetry < 300) return;
+    lastTelemetry = now;
+    const state = sphere.getState();
+    posting = true;
+    fetch(config.telemetry, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      mode: state.mode, visible: state.visible, ready: state.ready, yaw: state.yaw, pitch: state.pitch, zoom: state.zoom,
+      connection, simulation, handPresent: output.present, armed: output.armed, gesture: lastGesture, fps,
+      message, error: errorMessage, lastAction, scope: 'sphere-only',
+      roll: output.roll || 0, pitchOffset: output.pitch || 0, yawRate: output.yawRate || 0, pitchRate: output.pitchRate || 0, grabCount: output.grabCount || 0
+    }) }).catch(() => {}).finally(() => { posting = false; });
+  }
   function render(now) {
-    const dt = Math.min(40, now - lastRender);
-    lastRender = now;
+    const dt = Math.min(40, now - lastRender); lastRender = now;
+    frameCount++;
+    if (now - fpsStart > 1000) { fps = Math.round(frameCount * 1000 / (now - fpsStart)); frameCount = 0; fpsStart = now; }
     const state = sphere.getState();
     dock.hidden = !state.visible;
-    if (!state.ready || !state.visible || document.hidden) {
-      input.reset();
-      velocity = [0, 0];
-      sphere.setHandPresent(false);
-      target = null;
-      frozenTarget = null;
-    }
+    const controlled = (simulation || wantConnection) && state.visible && state.mode === 'sphere';
+    sphere.setGestureEnabled(controlled);
+    if (!enabled()) clearInput();
     if (simulation) {
-      if (now > demoUntil) demoPose = 'open';
-      accept({ hands: [{ id: 1, type: 'right', palmPosition: demoPosition, pinchStrength: demoPose === 'pinch' ? 1 : 0, grabStrength: demoPose === 'fist' ? 1 : 0 }] }, now);
-    } else if (connection === 'connected' && now - lastReceived > 350) {
-      clearInput();
-      setMessage('手部数据中断，等待恢复');
+      const r = demoAngles[0] * Math.PI / 180, p = demoAngles[1] * Math.PI / 180, elapsed = now - demoGrabAt;
+      const grab = demoPaused || elapsed < 170 || demoDouble && elapsed > 320 && elapsed < 490;
+      accept({ hands: [{ id: 1, type: 'right', palmPosition: [0,260,0], palmNormal: [Math.sin(r)*Math.cos(p),-Math.cos(r)*Math.cos(p),Math.sin(p)], pinchStrength: 0, grabStrength: grab ? 1 : 0 }] }, now);
+    } else if (connection === 'connected' && now - lastReceived > 150) { clearInput(); errorMessage = '手部数据中断，已停止'; }
+    if (enabled() && output.present && output.armed && !output.paused && now - lastReceived < 150) {
+      const gain = Number(sensitivity.value), rollSign = dock.querySelector('[data-flip="roll"]').checked ? -1 : 1, pitchSign = dock.querySelector('[data-flip="pitch"]').checked ? -1 : 1;
+      const dx = (output.yawRate || 0) * gain * rollSign * dt / 1000, dy = (output.pitchRate || 0) * gain * pitchSign * dt / 1000;
+      if (dx || dy) { sphere.rotate(dx,dy); lastAction = { type:'tilt', dx,dy,at:Date.now() }; }
     }
-    const active = state.ready && state.visible && (simulation || connection === 'connected') && now - lastHandAt < 500;
-    if (active && !lastOutput.present && state.mode === 'sphere') {
-      const speed = Math.hypot(...velocity);
-      if (speed > .015 && now - lastReceived < 350) {
-        sphere.setHandPresent(true);
-        sphere.rotate(velocity[0] * dt / 1000, velocity[1] * dt / 1000);
-        const decay = Math.exp(-dt / 350);
-        velocity = velocity.map(v => v * decay);
-      }
-    }
-    const canSelect = active && state.mode !== 'detail';
-    if (canSelect) {
-      const candidates = sphere.targets();
-      const chosen = frozenTarget || chooseTarget(candidates, innerWidth, innerHeight, target?.id);
-      if (chosen?.id !== target?.id) { targetSince = now; target = chosen; }
-    } else target = null;
-    const id = target?.id ?? null;
-    if (id !== lastFocusId) { sphere.focus(id); lastFocusId = id; }
-    reticle.hidden = !canSelect;
-    targetLabel.hidden = !canSelect;
-    reticle.classList.toggle('is-ready', id !== null);
-    reticle.style.setProperty('--leap-progress', String(lastOutput.progress || 0));
-    const label = target ? target.title + ' · 捏合选取' : '移动手掌，将资料转到中央';
-    if (label !== lastLabel) { targetLabel.textContent = label; lastLabel = label; }
-    if (simulation) setMessage(state.mode === 'intro' ? '模拟模式 · 等待入场结束' : lastOutput.armed ? '模拟模式 · 未使用设备' : '模拟模式 · 正在准备');
-    for (const button of dock.querySelectorAll('[data-leap="pinch"], [data-leap="fist"]')) button.disabled = !state.ready || !lastOutput.armed;
+    const selecting = state.ready && state.visible && state.mode === 'sphere' && (simulation || wantConnection);
+    target = selecting ? chooseTarget(sphere.targets(),innerWidth,innerHeight,target?.id) : null;
+    if ((target?.id ?? null) !== focusId) { focusId = target?.id ?? null; sphere.focus(focusId); }
+    reticle.hidden = !selecting; targetLabel.hidden = !selecting;
+    reticle.classList.toggle('is-ready',Boolean(target)); reticle.style.setProperty('--leap-progress',String(output.progress || 0));
+    targetLabel.textContent = now < feedbackUntil ? feedback : target ? target.title + ' · 连续双抓打开详情' : '轻轻倾斜，让资料靠近中央';
+    if (simulation) setMessage('模拟模式 · ' + activityLabel());
+    else if (wantConnection && connection === 'connected') setMessage(activityLabel());
+    for (const button of dock.querySelectorAll('[data-leap="reset"],[data-leap="grab"],[data-leap="double-grab"],[data-leap="pause"]')) button.disabled = !enabled();
+    telemetry(now);
     requestAnimationFrame(render);
   }
   window.DRCLeap = Object.freeze({
-    getState: () => ({ connection, simulation, message, handPresent: lastOutput.present, armed: lastOutput.armed, gesture: lastOutput.kind, target: target ? { id: target.id, title: target.title } : null }),
+    getState: () => ({ connection, simulation, message, handPresent: output.present, armed: output.armed, gesture: output.kind, phase:output.phase, scope: 'sphere-only', fps, roll:output.roll||0,pitch:output.pitch||0,yawRate:output.yawRate||0,pitchRate:output.pitchRate||0,grabCount:output.grabCount||0,target:target?{id:target.id,title:target.title}:null }),
     connect, disconnect,
-    // Explicit opt-in only, useful for automated tests without pretending to use hardware.
     simulateFrame(frame) { if (!simulation) return false; accept(frame); return true; }
   });
   requestAnimationFrame(render);
+  if (config.autoConnect) connect();
 })();
