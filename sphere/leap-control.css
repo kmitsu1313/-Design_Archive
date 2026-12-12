@@ -1,0 +1,192 @@
+/* Leap 手部控制覆盖层
+ * 只负责手部光标、中心聚焦环、捏合波纹与控制面板。
+ * 不改 experience.css 里任何既有样式。 */
+
+.leap-dock {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1000;
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.leap-panel {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #ffffff30;
+  border-radius: 9px;
+  background: #111e;
+  color: #fff;
+  font: 11px/1.45 system-ui, sans-serif;
+  backdrop-filter: blur(12px);
+  color-scheme: dark;
+  pointer-events: auto;
+}
+
+.leap-panel strong {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+
+.leap-actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.leap-panel button {
+  flex: 1;
+  padding: 5px 6px;
+  border: 1px solid #ffffff40;
+  border-radius: 5px;
+  background: #ffffff12;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.leap-panel button:hover {
+  background: #ffffff24;
+}
+
+.leap-panel button.is-on {
+  border-color: #ffffff8a;
+  background: #ffffff2e;
+}
+
+.leap-panel p {
+  margin: 6px 0 3px;
+  color: #fffc;
+}
+
+.leap-panel output {
+  display: block;
+  color: #fffc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 手部光标：实心点 + 外圈柔光，尖端大致落在掌心投影位置 */
+.leap-pointer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 1500;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.leap-pointer i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8c1a22;
+  box-shadow: 0 0 12px 2px #8c1a2266;
+}
+
+.leap-pointer b {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #8c1a2240;
+  background: radial-gradient(circle, #8c1a2218 0%, #8c1a2200 70%);
+}
+
+/* 中心聚焦环：只在有真正“正对”的贴片时出现 */
+.leap-focus-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1400;
+  box-sizing: border-box;
+  border: 1px solid #8c1a2280;
+  border-radius: 3px;
+  box-shadow: 0 0 24px 4px #8c1a2222, inset 0 0 18px #8c1a2214;
+  pointer-events: none;
+  transition: width .12s linear, height .12s linear, transform .09s linear;
+  will-change: transform;
+}
+
+/* 捏合波纹：确认瞬间从屏幕中心扩散 */
+.leap-ripple {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 320px;
+  height: 320px;
+  z-index: 1450;
+  border: 1px solid #8c1a2299;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leap-focus-ring {
+    transition: none;
+  }
+}
+
+/* 设备版详情：portal-link.css 与 navigation-20261119-r3.css 会把 #detail
+ * 压成右下角浮卡，这里用更高优先级把它恢复成全屏阅读版。
+ * 只作用于 body.drc-device-page，普通浏览状态不受影响。 */
+body.drc-device-page dialog#detail[open] {
+  position: fixed !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  display: block !important;
+  padding: 0 !important;
+  overflow: auto !important;
+  background: #fff !important;
+  cursor: default;
+}
+
+body.drc-device-page #detail .detail-scroll {
+  box-sizing: border-box;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 5vw;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 5vh 5vw;
+  overflow: visible !important;
+}
+
+body.drc-device-page #detailMedia {
+  height: 78vh !important;
+}
+
+body.drc-device-page dialog#detail article {
+  max-width: none !important;
+  min-height: 0 !important;
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  body.drc-device-page #detail .detail-scroll {
+    display: block !important;
+    padding: 4vh 6vw;
+  }
+
+  body.drc-device-page #detailMedia {
+    height: 45vh !important;
+  }
+}

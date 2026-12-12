@@ -312,7 +312,7 @@ if((!reduced&&!dialog.open&&!drag)||mode==='intro'||transition||(!reduced&&intro
 else parked=true;
 }
 Promise.all(introImages).then(()=>{ready=true;wake();});
-if(new URLSearchParams(location.search).get('device')==='1'){const deviceScript=document.createElement('script');deviceScript.src='remote-control.js';document.head.append(deviceScript);}
+if(new URLSearchParams(location.search).get('device')==='1'){const deviceScript=document.createElement('script');deviceScript.src=new URLSearchParams(location.search).get('source')==='esp32'?'remote-control.js':'leap-control.js';document.head.append(deviceScript);}
 })();
 
 
