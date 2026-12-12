@@ -1,0 +1,25 @@
+.leap-dock{position:fixed;right:20px;bottom:20px;z-index:2000;width:274px;padding:15px 16px;border:1px solid #deddd6;border-radius:12px;background:#fffffff2;box-shadow:0 5px 24px #00000008;backdrop-filter:blur(12px);color:#242621;font:12px/1.5 Arial,"Microsoft YaHei",sans-serif}
+.leap-dock[hidden],.leap-demo[hidden],.leap-reticle[hidden],.leap-target[hidden]{display:none!important}
+.leap-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.leap-heading strong{font-size:14px;font-weight:500;letter-spacing:.04em}
+.leap-status{font-size:10px;color:#6b7066;text-align:right;max-width:185px}
+.leap-actions{display:flex;gap:6px}
+.leap-actions button{min-height:32px;flex:1;padding:5px;border:1px solid #dcded6;border-radius:6px;background:#fff;color:#30372c;font:inherit;font-size:11px;cursor:pointer}
+.leap-actions button:hover{background:#f0f3eb;border-color:#a0ae91}
+.leap-actions button:disabled{opacity:.45;cursor:wait}
+.leap-demo .leap-actions button[data-leap="pinch"],.leap-demo .leap-actions button[data-leap="fist"]{flex:2;white-space:nowrap}
+.leap-actions button:focus-visible,.leap-sensitivity input:focus-visible{outline:2px solid #637c4b;outline-offset:2px}
+.leap-sensitivity{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:10px;color:#72766e}
+.leap-sensitivity input{flex:1;min-width:0;height:12px;accent-color:#687d53;cursor:pointer}
+.leap-help{margin:10px 0 0;color:#777c71;font-size:10px;line-height:1.8}
+.leap-demo{margin-top:12px}
+.leap-pad{display:grid;place-items:center;height:90px;margin-bottom:8px;border:1px dashed #a9b59c;border-radius:7px;background:linear-gradient(90deg,transparent 49.5%,#dce3d6 50%,transparent 50.5%),linear-gradient(transparent 49.5%,#dce3d6 50%,transparent 50.5%),#f6f8f1;color:#7b876d;font-size:10px;touch-action:none;user-select:none;cursor:move}
+.leap-reticle{position:fixed;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);border:1px solid #89977d;border-radius:50%;pointer-events:none;z-index:1500;box-shadow:0 0 0 5px #ffffff88}
+.leap-reticle::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#89977d}
+.leap-reticle.is-ready{border-color:#526b39;box-shadow:0 0 0 calc(5px + var(--leap-progress,0)*9px) #78965a35}
+.leap-target{position:fixed;left:50%;bottom:31px;transform:translateX(-50%);z-index:1500;max-width:min(50vw,600px);padding:7px 14px;border-radius:20px;background:#ffffffeb;color:#526047;font:12px/1.6 Arial,"Microsoft YaHei",sans-serif;text-align:center;pointer-events:none}
+.tile.leap-focused{outline:1px solid #73885c;outline-offset:8px;filter:drop-shadow(0 0 9px #73885c35)}
+.leap-ripple{position:fixed;left:50%;top:50%;width:30px;height:30px;border:1px solid #6c8551;border-radius:50%;pointer-events:none;z-index:1900;animation:leap-confirm .4s ease-out forwards}
+@keyframes leap-confirm{from{transform:translate(-50%,-50%) scale(.6);opacity:.8}to{transform:translate(-50%,-50%) scale(5);opacity:0}}
+@media(max-width:650px){.leap-dock{right:10px;bottom:10px;width:242px;padding:11px}.leap-target{bottom:185px;max-width:85vw;font-size:11px}.leap-help{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.leap-ripple{display:none}.leap-dock{backdrop-filter:none}}
