@@ -2,6 +2,7 @@
 .leap-dock[hidden],.leap-demo[hidden],.leap-reticle[hidden],.leap-target[hidden]{display:none!important}
 .leap-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .leap-heading strong{font-size:14px;font-weight:500;letter-spacing:.04em}
+.leap-heading strong{white-space:nowrap;flex-shrink:0}
 .leap-status{font-size:10px;color:#6b7066;text-align:right;max-width:185px}
 .leap-actions{display:flex;gap:6px}
 .leap-actions button{min-height:32px;flex:1;padding:5px;border:1px solid #dcded6;border-radius:6px;background:#fff;color:#30372c;font:inherit;font-size:11px;cursor:pointer}
@@ -20,6 +21,12 @@
 .leap-reticle.is-ready{border-color:#526b39;box-shadow:0 0 0 calc(5px + var(--leap-progress,0)*9px) #78965a35}
 .leap-target{position:fixed;left:50%;bottom:31px;transform:translateX(-50%);z-index:1500;max-width:min(50vw,600px);padding:7px 14px;border-radius:20px;background:#ffffffeb;color:#526047;font:12px/1.6 Arial,"Microsoft YaHei",sans-serif;text-align:center;pointer-events:none}
 .tile.leap-focused{outline:1px solid #73885c;outline-offset:8px;filter:drop-shadow(0 0 9px #73885c35)}
+.leap-actions [aria-pressed="true"]{background:#e8efdf;border-color:#819b68}
+.leap-lens{position:fixed;overflow:hidden;isolation:isolate;border:1px solid #9eb48a9c;border-radius:50%;background:#ffffffd9;box-shadow:inset 0 0 0 5px #ffffff70,0 6px 28px #34492c18;backdrop-filter:blur(2px);pointer-events:none;z-index:1450}
+.leap-lens[hidden]{display:none!important}
+.leap-lens::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border:1px solid #526b39;border-radius:50%;z-index:2000;box-shadow:0 0 0 3px #fff9}
+.leap-lens-scene{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.leap-lens-scene .tile{pointer-events:none!important}
 .leap-ripple{position:fixed;left:50%;top:50%;width:30px;height:30px;border:1px solid #6c8551;border-radius:50%;pointer-events:none;z-index:1900;animation:leap-confirm .4s ease-out forwards}
 @keyframes leap-confirm{from{transform:translate(-50%,-50%) scale(.6);opacity:.8}to{transform:translate(-50%,-50%) scale(5);opacity:0}}
 @media(max-width:650px){.leap-dock{right:10px;bottom:10px;width:242px;padding:11px}.leap-target{bottom:185px;max-width:85vw;font-size:11px}.leap-help{font-size:9px}}

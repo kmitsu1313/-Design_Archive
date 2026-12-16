@@ -250,6 +250,7 @@ def event_hands(event):
                 "type": hand.hand_type,
                 "pinch": hand.pinch_strength,
                 "grab": hand.grab_strength,
+                "extended": [bool(finger.is_extended) for finger in hand.digits],
                 "palm": (hand.palm.position.x, hand.palm.position.y, hand.palm.position.z),
                 "normal": (hand.palm.normal.x, hand.palm.normal.y, hand.palm.normal.z),
                 "direction": (

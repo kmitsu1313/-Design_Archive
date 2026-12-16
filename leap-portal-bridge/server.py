@@ -1,12 +1,8 @@
-"""本地桥接服务：把 Leap 2 的手掌姿态推给球体页面，同时监控站点状态。
+"""LeapC -> local website on 127.0.0.1:8766, with an operator dashboard.
 
-它做三件事：
-  1. 反向代理 https://kmitsu1313.github.io/-Design_Archive/ 到 http://localhost:8765/，
-     并在 HTML 里注入 bridge.js（因为线上是 https，页面没法直接连本地服务）。
-  2. 后台线程持续轮询 LeapC，把手掌姿态换算成 yaw/pitch/roll。
-  3. 用 SSE 以 60Hz 把姿态推给页面，并定期探测线上站点，把状况一起暴露给 HUD。
-
-运行：python server.py
+Local repository files are served first. SSE carries palm positions, grip,
+finger extension and joints. Missing static assets may use the online source.
+Run start.cmd from Windows Explorer or: python server.py
 """
 
 import json
@@ -91,6 +87,7 @@ def web_hand(hand):
     return {"id": hand["id"], "type": "right" if hand["type"] == 1 else "left",
             "palmPosition": list(hand["palm"]), "palmNormal": list(hand["normal"]),
             "pinchStrength": hand["pinch"], "grabStrength": hand["grab"],
+            "extendedFingers": list(hand.get("extended", [])),
             "fingers": [points for points in hand.get("fingers", []) if all(math.isfinite(n) for point in points for n in point)]}
 
 
@@ -103,7 +100,7 @@ def stream_packet(state):
 
 
 def record_browser(payload):
-    keys = {"mode", "visible", "ready", "yaw", "pitch", "zoom", "connection", "simulation", "handPresent", "armed", "gesture", "fps", "message", "error", "lastAction", "scope", "roll", "pitchOffset", "yawRate", "pitchRate", "grabCount"}
+    keys = {"mode", "visible", "ready", "yaw", "pitch", "zoom", "connection", "simulation", "handPresent", "armed", "gesture", "fps", "message", "error", "lastAction", "scope", "yawRate", "pitchRate", "palm", "velocity", "cursor", "panRate", "candidate", "target", "scrollX", "scrollY"}
     value = {key: payload[key] for key in keys if key in payload}
     json.dumps(value, allow_nan=False)
     value["updated_at"] = time.time()
@@ -462,18 +459,19 @@ def main():
         threading.Thread(target=device_loop, daemon=True).start()
     threading.Thread(target=site_loop, daemon=True).start()
 
-    print("Leap 2 → 球体页 桥接已启动")
-    print("  页面   http://localhost:%d/" % PORT)
-    print("  状态   http://localhost:%d/__leap/status" % PORT)
-    print("  按 Ctrl+C 结束")
-    url = "http://localhost:%d/__leap/dashboard" % PORT
-    print("  监控台 " + url)
+    url = "http://127.0.0.1:%d/__leap/dashboard" % PORT
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError as error:
         STOP.set()
-        print("无法启动，端口可能已被占用：", error)
+        print("无法监听本地端口，服务没有启动：", error)
+        print("请在 Windows 文件夹中运行 start.cmd，并保留此窗口查看错误。")
         return 1
+    print("Leap 2 → 馆藏手势服务已监听 127.0.0.1:%d" % PORT, flush=True)
+    print("  首页   http://127.0.0.1:%d/" % PORT, flush=True)
+    print("  状态   http://127.0.0.1:%d/__leap/status" % PORT, flush=True)
+    print("  监控台 " + url, flush=True)
+    print("请保持本窗口打开；按 Ctrl+C 结束。", flush=True)
     if args.status_file:
         threading.Thread(target=diagnostic_loop, args=(args.status_file,), daemon=True).start()
     if not args.no_browser:

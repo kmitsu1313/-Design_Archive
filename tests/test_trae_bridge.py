@@ -75,6 +75,19 @@ class TraeBridgeTests(unittest.TestCase):
         self.assertEqual(result["grabStrength"],.9)
         self.assertIsNone(server.web_hand(dict(raw,normal=(float("nan"),-1,0))))
 
+    def test_index_finger_extension_survives_native_to_browser_conversion(self):
+        hands = (leapc.LEAP_HAND * 1)()
+        hands[0].id = 42
+        hands[0].palm.normal.y = -1
+        hands[0].digits[1].is_extended = 1
+        event = leapc.LEAP_TRACKING_EVENT()
+        event.nHands = 1
+        event.pHands = hands
+        saved = leapc.event_hands(event)
+        hands[0].digits[1].is_extended = 0
+        result = server.web_hand(saved[0])
+        self.assertEqual(result["extendedFingers"], [False, True, False, False, False])
+
     def test_proxy_injects_stream_config_and_bootstrap(self):
         text = "<html><head><title>sphere</title></head><body>gallery</body></html>"
         result = server.inject_bridge(text)

@@ -225,5 +225,114 @@
       return result;
     }
   }
-  return { Controller, TiltController, validHands, chooseTarget };
+  // Diagram 1B / 2A / 3C: translation controls rotation, a fist enters the
+  // existing category plane, and an index finger confirms the lens target.
+  function handPose(hand) {
+    const extended = hand.extendedFingers;
+    if (Array.isArray(extended) && extended.length === 5 && extended.every(v => typeof v === 'boolean' || v === 0 || v === 1)) {
+      const fingers = extended.map(Boolean);
+      if (fingers[1] && !fingers[2] && !fingers[3] && !fingers[4]) return 'index';
+      if (fingers.slice(1).every(Boolean) && hand.grabStrength < .45) return 'open';
+      if (!fingers.slice(1).some(Boolean) && hand.grabStrength >= .7) return 'fist';
+      return 'unknown';
+    }
+    // Older senders can still move and enter a collection, but cannot invent
+    // an index gesture from grip strength alone.
+    return hand.grabStrength >= .8 ? 'fist' : hand.grabStrength <= .25 ? 'open' : 'unknown';
+  }
+  function targetAt(targets, x, y, radius = 75, previousId = null) {
+    const candidates = targets.filter(t => t.front && t.opacity > .5 &&
+      [t.x,t.y,t.size].every(Number.isFinite) && !t.placeholder).map(t => {
+      const width=t.width||t.size, height=t.height||t.size*(t.type==='images'?.9:1.3);
+      const distance=Math.hypot(t.x-x,t.y-y);
+      const inside=Math.abs(t.x-x)<=width/2+8 && Math.abs(t.y-y)<=height/2+8;
+      return {...t,distance,inside};
+    }).filter(t => t.distance <= radius && t.inside).sort((a,b) => a.distance-b.distance || (b.rank||0)-(a.rank||0));
+    const next=candidates[0];
+    const previous=candidates.find(t=>t.id===previousId);
+    return previous && next && previous.distance<=next.distance+12 ? previous : next||null;
+  }
+  function edgePan(cursor, width, height, maximum = 260) {
+    const speed = coordinate => {
+      const offset = coordinate < .16 ? (coordinate-.16)/.14 : coordinate > .84 ? (coordinate-.84)/.14 : 0;
+      // Moving the viewport right moves the collection left, as with scrolling.
+      return -clamp(offset,-1,1)*maximum;
+    };
+    return [speed(cursor[0]),speed(cursor[1])].map(value=>value===0?0:value);
+  }
+  class ExploreController {
+    constructor() { this.cursor=[.5,.5]; this.reset(); }
+    reset(keepCursor = false) {
+      if (!keepCursor) this.cursor=[.5,.5];
+      this.id=null; this.position=null; this.time=null; this.enteredAt=null;
+      this.missingAt=null; this.mode=''; this.candidate='unknown'; this.candidateAt=0;
+      this.gesture='unknown'; this.latched=null; this.armed=false; this.canSelect=false;
+      this.velocity=[0,0]; this.stillAt=null;
+    }
+    update(frame, now, context) {
+      const output={actions:[],present:false,armed:false,gesture:'unknown',candidate:'unknown',
+        phase:'waiting',progress:0,yawRate:0,pitchRate:0,cursor:this.cursor.slice(),velocity:[0,0]};
+      if (!Number.isFinite(now) || !context?.enabled) { this.reset(true); return output; }
+      const hands=(Array.isArray(frame?.hands)?frame.hands:[]).filter(h=>h &&
+        (typeof h.id==='number'||typeof h.id==='string') && Array.isArray(h.palmPosition) && h.palmPosition.length===3 &&
+        h.palmPosition.every(v=>Number.isFinite(v)&&Math.abs(v)<3000) && Number.isFinite(h.grabStrength));
+      let hand=hands.find(h=>h.id===this.id);
+      if (this.id===null) hand=hands.find(h=>h.type==='right')||hands[0];
+      if (!hand || frame?.trackingActive===false) {
+        if(this.missingAt===null)this.missingAt=now;
+        if(now-this.missingAt>350)this.id=null;
+        this.position=null;this.time=null;this.enteredAt=null;this.armed=false;
+        this.candidate='unknown';this.gesture='unknown';this.canSelect=false;this.velocity=[0,0];this.latched=null;
+        return output;
+      }
+      this.missingAt=null;
+      const changedMode=this.mode!==context.mode;
+      if(changedMode && context.mode==='category' && this.mode==='sphere')this.cursor=[.5,.5];
+      this.mode=context.mode;
+      const gap=this.time===null || now-this.time>150 || now<this.time;
+      if(gap){this.enteredAt=now;this.position=null;this.candidate='unknown';this.gesture='unknown';this.armed=false;this.canSelect=false;this.latched=null;}
+      this.id=hand.id;
+      const dt=this.time===null?16:clamp(now-this.time,1,60), position=hand.palmPosition.slice();
+      const delta=this.position&&!changedMode ? [position[0]-this.position[0],position[1]-this.position[1]] : [0,0];
+      this.position=position;this.time=now;
+      const raw=handPose(hand), duration=raw==='index'?240:180;
+      if(raw!==this.candidate){this.candidate=raw;this.candidateAt=now;}
+      const held=now-this.candidateAt;
+      if(held>=duration && raw!==this.gesture){this.gesture=raw;this.latched=null;}
+      if((this.gesture==='open'||this.gesture==='fist') && now-this.enteredAt>=180)this.armed=true;
+      Object.assign(output,{present:true,handId:this.id,palm:position,armed:this.armed,
+        gesture:this.gesture,candidate:raw,progress:clamp(held/duration,0,1),cursor:this.cursor.slice(),
+        phase:context.ready?'settling':'transition'});
+      if(!this.armed || !context.ready || raw!==this.gesture || raw==='unknown') {
+        this.velocity=[0,0]; return output;
+      }
+      let action=null;
+      if(context.mode==='sphere' && raw==='fist') action='enter-category';
+      if(context.mode==='category' && raw==='fist')this.canSelect=true;
+      if(context.mode==='category' && raw==='index' && this.canSelect)action='open-detail';
+      if(context.mode==='detail' && raw==='fist')action='return-plane';
+      if((context.mode==='category'||context.mode==='detail') && raw==='open')action='return-sphere';
+      const signature=context.mode+':'+raw;
+      if(action && this.latched!==signature){this.latched=signature;output.actions.push({type:action});}
+      if(context.mode==='sphere' && raw==='open') {
+        const rawVelocity=delta.map(v=>v*1000/dt), speed=Math.hypot(...rawVelocity);
+        const alpha=1-Math.exp(-dt/30);
+        this.velocity=this.velocity.map((v,i)=>v+(clamp(rawVelocity[i],-900,900)-v)*alpha);
+        if(speed<15){if(this.stillAt===null)this.stillAt=now;}else this.stillAt=null;
+        if(this.stillAt!==null && now-this.stillAt>=60)this.velocity=[0,0];
+        const length=Math.hypot(...this.velocity), factor=length>18?(length-18)/length:0;
+        const rates=this.velocity.map(v=>clamp(v*factor*.006,-2.4,2.4));
+        output.yawRate=rates[0]||0;output.pitchRate=rates[1]||0;
+        output.velocity=this.velocity.slice();output.phase=rates.some(Boolean)?'moving':'stationary';
+      }else{
+        this.velocity=[0,0];this.stillAt=null;
+        if(context.mode==='category' && raw==='fist'){
+          this.cursor=[clamp(this.cursor[0]+delta[0]/260,.02,.98),clamp(this.cursor[1]-delta[1]/220,.02,.98)];
+          output.cursor=this.cursor.slice();output.phase='browsing';
+        }else output.phase=context.mode==='detail'?'detail':'confirming';
+      }
+      return output;
+    }
+  }
+  return { Controller, TiltController, ExploreController, handPose, targetAt, edgePan, validHands, chooseTarget };
 });

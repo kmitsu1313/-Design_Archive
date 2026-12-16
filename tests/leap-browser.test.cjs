@@ -1,163 +1,184 @@
-/* Optional browser checks: install playwright separately, then node --test tests/leap-browser.test.cjs.
-   Requests and WebSockets use local fixtures. No camera data or network access is required. */
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const ROOT = path.resolve(__dirname, '..');
-const HAND = { id: 1, type: 'right', palmPosition: [0, 260, 0], pinchStrength: 0, grabStrength: 0 };
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
-
-async function setup(options = {}) {
- const browser = await chromium.launch({
-  headless: true,
-  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
-  args: ['--no-sandbox']
+/* Browser acceptance tests use real site files and synthetic SDK packets.
+   They verify DOM/rendering, not physical Leap tracking quality. */
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const ROOT=path.resolve(__dirname,'..'),BASE='http://127.0.0.1:8080';
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+const fingers={open:[true,true,true,true,true],fist:[false,false,false,false,false],index:[false,true,false,false,false]};
+function hand(pose='open',x=0,y=260,id=1){return {id,type:'right',palmPosition:[x,y,0],palmNormal:[0,-1,0],grabStrength:pose==='fist'?1:0,pinchStrength:0,extendedFingers:fingers[pose]};}
+async function setup(options={}){
+ const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce',...options}),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route(BASE+'/**',async route=>{
+  const pathname=decodeURIComponent(new URL(route.request().url()).pathname),file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
+  try{if(!file.startsWith(ROOT+path.sep))throw Error('outside');await route.fulfill({status:200,contentType:MIME[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});}
+  catch{await route.fulfill({status:404,body:'Unavailable fixture'});}
  });
- const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce', ...options });
- const errors = [];
- page.on('pageerror', error => errors.push(error.message));
- await page.route('http://127.0.0.1:8080/**', async route => {
-  const pathname = decodeURIComponent(new URL(route.request().url()).pathname);
-  const file = path.resolve(ROOT, '.' + (pathname === '/' ? '/index.html' : pathname));
-  try {
-   if (!file.startsWith(ROOT + path.sep) && file !== ROOT) throw Error('outside');
-   await route.fulfill({ status: 200, contentType: MIME[path.extname(file)] || 'application/octet-stream', body: await fs.readFile(file) });
-  } catch { await route.fulfill({ status: 404, body: 'Unavailable fixture' }); }
- });
- return { browser, page, errors };
-}
-
-function tilted(roll=0,pitch=0,grab=0){
- const r=roll*Math.PI/180,p=pitch*Math.PI/180;
- return {...HAND,palmNormal:[Math.sin(r)*Math.cos(p),-Math.cos(r)*Math.cos(p),Math.sin(p)],grabStrength:grab};
+ return {browser,page,errors};
 }
 async function wire(page){
- const data={hands:[tilted()],active:true,seq:0,stale:false};const timers=[];
+ const data={hands:[hand()],seq:0,stale:false,active:true},timers=[];
  await page.routeWebSocket('ws://127.0.0.1:6437/**',route=>{
   const timer=setInterval(()=>{try{route.send(JSON.stringify({id:data.stale?data.seq:++data.seq,hands:data.hands,trackingActive:data.active}));}catch{}},20);
   timers.push(timer);route.onClose(()=>clearInterval(timer));
  });
  return {data,stop:()=>timers.forEach(clearInterval)};
 }
-test('small tilts rotate; grip pauses; opening resumes; double-grip opens detail directly',async()=>{
- const {browser,page,errors}=await setup();const {data,stop}=await wire(page);
+async function start(page){
+ await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>window.DRCSphere?.getState().ready);
+ await page.getByRole('button',{name:'连接设备',exact:true}).click();await page.waitForFunction(()=>DRCLeap.getState().armed);
+}
+async function pose(page,data,value){const current=data.hands[0]||hand();data.hands=[{...current,grabStrength:value==='fist'?1:0,extendedFingers:fingers[value]}];await page.waitForTimeout(330);}
+async function unfold(page,data){
+ await page.waitForFunction(()=>DRCLeap.getState().target);
+ const type=await page.evaluate(()=>DRCLeap.getState().target.type);
+ await pose(page,data,'fist');await page.waitForFunction(()=>DRCSphere.getState().mode==='category'&&DRCSphere.getState().ready);
+ assert.equal(await page.evaluate(()=>DRCSphere.getState().category),type);
+ await page.waitForFunction(()=>DRCLeap.getState().lensVisible);
+}
+async function pointAtBook(page,data){
+ const goal=await page.evaluate(()=>{
+  const v=DRCSphere.viewport(),c=DRCLeap.getState().cursor;
+  const t=DRCSphere.targets().filter(t=>t.x>v.width*.2&&t.x<v.width*.8&&t.y>v.height*.2&&t.y<v.height*.8).sort((a,b)=>Math.hypot(a.x-v.width/2,a.y-v.height/2)-Math.hypot(b.x-v.width/2,b.y-v.height/2))[0];
+  return {id:t.id,cursor:[t.x/v.width,t.y/v.height],dx:(t.x/v.width-c[0])*260,dy:-(t.y/v.height-c[1])*220};
+ });
+ const p=data.hands[0].palmPosition;data.hands[0]={...data.hands[0],palmPosition:[p[0]+goal.dx,p[1]+goal.dy,0]};
+ await page.waitForFunction(goal=>{
+  const state=DRCLeap.getState();
+  return state.target?.id===goal.id&&state.cursor.every((v,i)=>Math.abs(v-goal.cursor[i])<.00001);
+ },goal);
+ return goal.id;
+}
+
+test('1B/2A/3C: move-stop, selected category, lens, index detail and both returns',async()=>{
+ const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
  try{
-  await page.goto('http://127.0.0.1:8080/sphere/index.html');
-  await page.waitForFunction(()=>window.DRCSphere?.getState().ready);
-  await page.getByRole('button',{name:'连接手势',exact:true}).click();
-  await page.waitForFunction(()=>DRCLeap.getState().armed);
-  const start=await page.evaluate(()=>DRCSphere.getState().yaw);
-  data.hands=[tilted(11)];
-  await page.waitForFunction(yaw=>Math.abs(DRCSphere.getState().yaw-yaw)>.025,start);
-  data.hands=[tilted(11,0,1)];
-  await page.waitForFunction(()=>DRCLeap.getState().phase==='paused');
-  const paused=await page.evaluate(()=>DRCSphere.getState().yaw);
-  await page.waitForTimeout(250);
-  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),paused);
-  assert.equal(await page.evaluate(()=>DRCSphere.getState().mode),'sphere');
-  data.hands=[tilted(11)];
-  await page.waitForFunction(()=>DRCLeap.getState().phase==='tilting');
-  await page.waitForFunction(yaw=>Math.abs(DRCSphere.getState().yaw-yaw)>.02,paused);
-  data.hands=[tilted()];
-  await page.waitForTimeout(1100);
-  await page.waitForFunction(()=>DRCLeap.getState().target);
-  data.hands=[tilted(0,0,1)];await page.waitForTimeout(180);
-  data.hands=[tilted()];await page.waitForTimeout(160);
-  data.hands=[tilted(0,0,1)];
-  await page.waitForFunction(()=>DRCSphere.getState().mode==='detail');
-  assert.equal(await page.evaluate(()=>document.querySelector('#detail').open),true);
-  const detailYaw=await page.evaluate(()=>DRCSphere.getState().yaw);
-  data.hands=[tilted(18,12)];await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),detailYaw);
+  await start(page);const initial=await page.evaluate(()=>DRCSphere.getState().yaw);
+  for(let i=1;i<=10;i++){data.hands=[hand('open',i*3,260+i)];await page.waitForTimeout(35);}
+  assert.ok(Math.abs(await page.evaluate(()=>DRCSphere.getState().yaw)-initial)>.025);
+  await page.waitForTimeout(180);const stopped=await page.evaluate(()=>DRCSphere.getState().yaw);await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),stopped);
+  await unfold(page,data);
+  assert.ok(await page.locator('.leap-lens .tile').count()>0);
+  const stable=await page.evaluate(()=>DRCSphere.getState());await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().scrollX),stable.scrollX);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),stable.yaw);
+  data.hands[0].palmPosition[0]+=12;await page.waitForTimeout(180);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().scrollX),stable.scrollX);
+  const chosen=await pointAtBook(page,data);
+  const saved=await page.evaluate(()=>({world:DRCSphere.getState(),cursor:DRCLeap.getState().cursor}));
+  await pose(page,data,'index');await page.waitForFunction(()=>DRCSphere.getState().mode==='detail');
+  assert.equal(await page.evaluate(()=>DRCLeap.getState().lensVisible),false);
+  data.hands[0].palmPosition[0]+=45;await page.waitForTimeout(200);
+  await pose(page,data,'fist');await page.waitForFunction(()=>DRCSphere.getState().mode==='category');
+  await page.waitForFunction(()=>DRCLeap.getState().lensVisible);
+  const restored=await page.evaluate(()=>({world:DRCSphere.getState(),cursor:DRCLeap.getState().cursor}));
+  assert.deepEqual(restored.cursor,saved.cursor);assert.equal(restored.world.scrollX,saved.world.scrollX);assert.equal(restored.world.scrollY,saved.world.scrollY);
+  assert.equal(await page.evaluate(()=>DRCLeap.getState().target?.id),chosen);
+  await pose(page,data,'open');await page.waitForFunction(()=>DRCSphere.getState().mode==='sphere'&&DRCSphere.getState().ready);
+  assert.equal(await page.evaluate(()=>DRCLeap.getState().lensVisible),false);
   assert.deepEqual(errors,[]);
  }finally{stop();await browser.close();}
 });
-test('tracking loss and stalled frames stop the ball; reacquisition recalibrates; direction can reverse in the UI',async()=>{
- const {browser,page,errors}=await setup();const {data,stop}=await wire(page);
+
+test('edge-only plane panning, diagonal panning and stream interruption',async()=>{
+ const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
  try{
-  await page.goto('http://127.0.0.1:8080/sphere/index.html');
-  await page.waitForFunction(()=>window.DRCSphere?.getState().ready);
-  await page.getByRole('button',{name:'连接手势',exact:true}).click();
-  await page.waitForFunction(()=>DRCLeap.getState().armed);
-  data.hands=[tilted(12)];
-  await page.waitForFunction(()=>DRCLeap.getState().yawRate>.1);
-  data.hands=[];
-  await page.waitForFunction(()=>!DRCLeap.getState().handPresent);
-  const lost=await page.evaluate(()=>DRCSphere.getState().yaw);
-  await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),lost);
-  data.hands=[tilted(12)];
-  await page.waitForFunction(()=>DRCLeap.getState().armed);
-  assert.equal(await page.evaluate(()=>DRCLeap.getState().yawRate),0);
-  data.hands=[tilted(23)];
-  await page.waitForFunction(()=>DRCLeap.getState().yawRate>.1);
-  await page.locator('[data-flip="roll"]').check();
-  const before=await page.evaluate(()=>DRCSphere.getState().yaw);
-  await page.waitForTimeout(220);
-  assert.ok((await page.evaluate(()=>DRCSphere.getState().yaw))<before);
-  data.stale=true;await page.waitForTimeout(350);
-  assert.equal(await page.evaluate(()=>DRCLeap.getState().handPresent),false);
-  const stalled=await page.evaluate(()=>DRCSphere.getState().yaw);
+  await start(page);await unfold(page,data);
+  const state=await page.evaluate(()=>DRCSphere.getState());
+  data.hands=[hand('fist',100,160)];
+  await page.waitForFunction(()=>DRCLeap.getState().panRate.every(v=>v<0));
   await page.waitForTimeout(250);
-  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),stalled);
+  const moved=await page.evaluate(()=>DRCSphere.getState());
+  assert.ok(moved.scrollX<state.scrollX);assert.ok(moved.scrollY<state.scrollY);assert.equal(moved.yaw,state.yaw);assert.equal(moved.pitch,state.pitch);
+  data.stale=true;await page.waitForFunction(()=>!DRCLeap.getState().handPresent);
+  const frozen=await page.evaluate(()=>DRCSphere.getState());await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().scrollX),frozen.scrollX);
+  assert.equal(await page.evaluate(()=>DRCLeap.getState().lensVisible),false);
   assert.deepEqual(errors,[]);
  }finally{stop();await browser.close();}
 });
-test('simulator labels its source and the authored opening blocks hand input',async()=>{
- const {browser,page,errors}=await setup({reducedMotion:'no-preference'});
+
+test('a hand leaving the field decelerates to a very slow idle; a stationary reacquired hand stops it',async()=>{
+ const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
  try{
-  await page.goto('http://127.0.0.1:8080/sphere/index.html');
-  await page.waitForFunction(()=>window.DRCSphere);
-  assert.equal(await page.evaluate(()=>DRCSphere.rotate(.1,.1)),false);
-  await page.waitForFunction(()=>DRCSphere.getState().ready,null,{timeout:15000});
-  await page.getByRole('button',{name:'模拟体验',exact:true}).click();
-  await page.waitForFunction(()=>DRCLeap.getState().armed);
+  await start(page);
+  for(let i=1;i<=10;i++){data.hands=[hand('open',i*5)];await page.waitForTimeout(25);}
+  const peak=await page.evaluate(()=>DRCLeap.getState().yawRate);assert.ok(peak>.2);
+  data.hands=[];await page.waitForFunction(()=>!DRCLeap.getState().handPresent);
+  await page.waitForTimeout(100);const decayed=await page.evaluate(()=>DRCLeap.getState().yawRate);
+  assert.ok(decayed>0&&decayed<peak);await page.waitForTimeout(1400);
+  const idle=await page.evaluate(()=>DRCLeap.getState().yawRate);assert.ok(idle>.002&&idle<.015);
+  data.hands=[hand('open',-100)];await page.waitForFunction(()=>DRCLeap.getState().armed);await page.waitForTimeout(100);
+  const rest=await page.evaluate(()=>DRCSphere.getState().yaw);await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),rest);assert.deepEqual(errors,[]);
+ }finally{stop();await browser.close();}
+});
+
+test('simulator uses the new gestures; mouse navigation remains usable with hand control disabled',async()=>{
+ const {browser,page,errors}=await setup();
+ try{
+  await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>DRCSphere?.getState().ready);
+  await page.getByRole('button',{name:'模拟体验',exact:true}).click();await page.waitForFunction(()=>DRCLeap.getState().armed&&DRCLeap.getState().target);
   assert.equal(await page.evaluate(()=>DRCLeap.getState().simulation),true);
-  await page.waitForFunction(()=>DRCLeap.getState().target);
-  await page.getByRole('button',{name:'连续双抓',exact:true}).click();
-  await page.waitForFunction(()=>DRCSphere.getState().mode==='detail');
+  await page.getByRole('button',{name:'握拳',exact:true}).click();await page.waitForFunction(()=>DRCSphere.getState().mode==='category'&&DRCSphere.getState().ready);
+  await page.getByRole('button',{name:'退出模拟',exact:true}).click();
+  const start=await page.evaluate(()=>DRCSphere.getState().scrollY);
+  await page.mouse.move(400,400);await page.mouse.wheel(0,120);await page.waitForTimeout(400);
+  assert.ok(Math.abs(await page.evaluate(()=>DRCSphere.getState().scrollY)-start)>50);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
 
-test('monitor receives website heartbeat and one SSE controller owns the sphere iframe',async()=>{
+test('monitor and homepage load one SSE controller with current gesture telemetry',async()=>{
  const {browser,page,errors}=await setup();let telemetry=null;
  try{
   await page.addInitScript(()=>{
-   window.__eventSourceCount=0;
+   window.__eventSourceCount=0;window.__fixtureHand={id:1,type:'right',palmPosition:[0,260,0],grabStrength:0,pinchStrength:0,extendedFingers:[true,true,true,true,true]};
    window.EventSource=class extends EventTarget{
-    constructor(){super();window.__eventSourceCount++;let id=0;setTimeout(()=>this.dispatchEvent(new Event('open')),10);this.timer=setInterval(()=>this.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({id:++id,trackingActive:true,hands:[{id:1,type:'right',palmPosition:[0,260,0],palmNormal:[0,-1,0],pinchStrength:0,grabStrength:0}]})})),20);}
+    constructor(){super();window.__eventSourceCount++;let id=0;setTimeout(()=>this.dispatchEvent(new Event('open')),10);this.timer=setInterval(()=>this.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({id:++id,trackingActive:true,hands:[window.__fixtureHand]})})),20);}
     close(){clearInterval(this.timer);}
    };
   });
-  await page.route('http://127.0.0.1:8080/**',async route=>{
-   const url=new URL(route.request().url());
-   if(url.pathname==='/__leap/telemetry'){
-    telemetry=route.request().postDataJSON();await route.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'});return;
-   }
-   if(url.pathname==='/__leap/status'){
-    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({device:{connected:true,tracking:true,fps:117,hands:1},frame:{age_ms:3,hands:[]},browser:{...telemetry,online:Boolean(telemetry)},site:{ok:true,status:200,ms:35},events:[]})});return;
-   }
+  await page.route(BASE+'/**',async route=>{
+   const pathname=new URL(route.request().url()).pathname;
+   if(pathname==='/__leap/telemetry'){telemetry=route.request().postDataJSON();await route.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'});return;}
+   if(pathname==='/__leap/status'){await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({device:{connected:true,tracking:true,fps:119,hands:1},frame:{age_ms:3,hands:[]},browser:{...telemetry,online:Boolean(telemetry)},site:{ok:true,status:200,ms:35},events:[]})});return;}
    const aliases={'/__leap/dashboard':'leap-portal-bridge/monitor.html','/__leap/bridge.js':'leap-portal-bridge/bridge.js','/__leap/hand.js':'sphere/hand.js','/__leap/hand-input.js':'sphere/hand-input.js','/__leap/hand.css':'sphere/hand.css'};
-   const relative=aliases[url.pathname]||(url.pathname==='/'?'index.html':url.pathname.slice(1));const filename=path.join(ROOT,relative);
+   const file=path.join(ROOT,aliases[pathname]||(pathname==='/'?'index.html':pathname.slice(1)));
    try{
-    let body=await fs.readFile(filename);
-    if(filename.endsWith('.html')&&!url.pathname.startsWith('/__leap/'))body=Buffer.from(body.toString().replace('</head>','<script>window.DRCLeapConfig={stream:"/__leap/stream",telemetry:"/__leap/telemetry",autoConnect:true};</script><script defer src="/__leap/bridge.js"></script></head>'));
-    await route.fulfill({status:200,contentType:MIME[path.extname(filename)]||'application/octet-stream',body});
-   }catch{await route.fulfill({status:404,body:'Not in fixture'});}
+    let body=await fs.readFile(file);
+    if(file.endsWith('.html')&&!pathname.startsWith('/__leap/'))body=Buffer.from(body.toString().replace('</head>','<script>window.DRCLeapConfig={stream:"/__leap/stream",telemetry:"/__leap/telemetry",autoConnect:true};</script><script defer src="/__leap/bridge.js"></script></head>'));
+    await route.fulfill({status:200,contentType:MIME[path.extname(file)]||'application/octet-stream',body});
+   }catch{await route.fulfill({status:404,body:'Unavailable fixture'});}
   });
-  await page.goto('http://127.0.0.1:8080/__leap/dashboard');
-  await page.waitForFunction(()=>document.querySelector('#browser-state').textContent==='网页心跳正常');
-  const sphereFrame=page.frames().find(frame=>frame.url().includes('/sphere/index.html'));
-  assert.ok(sphereFrame);
-  await sphereFrame.waitForFunction(()=>DRCLeap.getState().armed);
-  assert.equal(await sphereFrame.evaluate(()=>window.__eventSourceCount),1);
-  assert.equal(await sphereFrame.locator('.leap-dock').count(),1);
-  assert.equal(telemetry.scope,'sphere-only');
-  await page.waitForTimeout(1200);
-  await page.screenshot({path:path.join(ROOT,'../.leap2-work/leap2-monitor-preview.png'),fullPage:true});
+  await page.goto(BASE+'/__leap/dashboard');
+  await page.waitForFunction(()=>document.querySelector('#browser-state').textContent==='网页心跳正常',null,{timeout:15000});
+  let child;
+  for(const frame of page.frames())if(await frame.evaluate(()=>Boolean(window.DRCSphere))){child=frame;break;}
+  assert.ok(child);await child.waitForFunction(()=>DRCSphere.getState().ready&&DRCLeap.getState().armed);
+  assert.equal(await child.evaluate(()=>window.__eventSourceCount),1);
+  await child.evaluate(()=>{window.__fixtureHand.grabStrength=1;window.__fixtureHand.extendedFingers=[false,false,false,false,false];});
+  await child.waitForFunction(()=>DRCLeap.getState().lensVisible);
+  await page.waitForTimeout(600);
+  assert.equal(telemetry.mode,'category');assert.equal(telemetry.gesture,'fist');
+  await page.screenshot({path:path.resolve(ROOT,'../.leap2-work/explore-monitor-preview.png'),fullPage:true});
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
+});
+
+test('the original opening and category animation finish before gesture commands apply',async()=>{
+ const {browser,page,errors}=await setup({reducedMotion:'no-preference'}),{data,stop}=await wire(page);
+ try{
+  await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>window.DRCSphere);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().mode),'intro');
+  assert.equal(await page.evaluate(()=>DRCSphere.confirm(0)),false);
+  await page.getByRole('button',{name:'连接设备',exact:true}).click();data.hands=[hand('fist')];await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().mode),'intro');
+  data.hands=[hand()];await page.waitForFunction(()=>DRCSphere.getState().ready&&DRCLeap.getState().armed,null,{timeout:15000});
+  await unfold(page,data);
+  await pose(page,data,'open');await page.waitForFunction(()=>DRCSphere.getState().mode==='sphere'&&DRCSphere.getState().ready);
+  assert.deepEqual(errors,[]);
+ }finally{stop();await browser.close();}
 });

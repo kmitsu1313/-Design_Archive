@@ -80,7 +80,8 @@ def hand_json(hand):
             "palmPosition": position, "palmNormal": [float(hand.palm.normal.x), float(hand.palm.normal.y), float(hand.palm.normal.z)],
             "direction": [float(hand.palm.direction.x), float(hand.palm.direction.y), float(hand.palm.direction.z)],
             "pinchStrength": max(0, min(1, float(hand.pinch))),
-            "grabStrength": max(0, min(1, float(hand.grab)))}
+            "grabStrength": max(0, min(1, float(hand.grab))),
+            "extendedFingers": [bool(finger.extended) for finger in hand.digits]}
 
 
 def find_dll(explicit=None):
