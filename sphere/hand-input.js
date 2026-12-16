@@ -263,29 +263,102 @@
   // Leap coordinates are millimetres. A radial curve keeps diagonal steering
   // at the same speed as horizontal steering for the same distance.
   const CENTER_RADIUS = 7, FULL_THROW = 110, MAX_RATE = 70 * Math.PI / 180;
+  // Horizontal movement follows the camera baseline. Screen-up may point
+  // anywhere in the camera's Y/Z plane, depending on how the device is tilted.
+  const vertical = (point, origin, axis) =>
+    (point[1]-origin[1])*axis[0]+(point[2]-origin[2])*axis[1];
+  function measuredUp(center, high, low) {
+    const hy=high[1]-center[1],hz=high[2]-center[2],ly=low[1]-center[1],lz=low[2]-center[2];
+    const raise=Math.hypot(hy,hz),lower=Math.hypot(ly,lz);
+    if(raise<25||lower<25||Math.hypot(hy-ly,hz-lz)<70)return null;
+    // Give both gestures equal weight, even if one also travelled farther
+    // away from the camera. Common motion cancels in the difference.
+    const y=hy/raise-ly/lower,z=hz/raise-lz/lower,span=Math.hypot(y,z);
+    if(span<.3)return null;
+    // Snap nearly level mounts to their principal axis to reject depth drift.
+    const axis=Math.abs(y)<span*.15?[0,Math.sign(z)]:
+      Math.abs(z)<span*.15?[Math.sign(y),0]:[y/span,z/span];
+    if(vertical(high,center,axis)<25||vertical(low,center,axis)>-25)return null;
+    return axis;
+  }
+  // Average the whole steady interval, so a single frame cannot set the center.
+  function steadyPoint(sample, point, now, tolerance) {
+    if(!sample||distance(point,sample.first)>tolerance)
+      return {at:now,first:point.slice(),mean:point.slice(),count:1};
+    sample.count++;
+    point.forEach((v,i)=>{sample.mean[i]+=(v-sample.mean[i])/sample.count;});
+    return sample;
+  }
+  class VerticalCalibration {
+    constructor(){this.step='center';this.sample=null;this.progress=0;}
+    pause(){this.sample=null;this.progress=0;}
+    update(point,now){
+      const nextAxis=this.step==='down'?measuredUp(this.center,this.high,point):null;
+      const eligible=this.step==='center'||
+        (this.step==='up'&&Math.hypot(point[1]-this.center[1],point[2]-this.center[2])>=35)||
+        (this.step==='down'&&nextAxis)||
+        (this.step==='return'&&Math.abs(vertical(point,this.center,this.axis))<=25);
+      if(!eligible){this.pause();return null;}
+      this.sample=steadyPoint(this.sample,point,now,9);
+      this.progress=clamp((now-this.sample.at)/350,0,1);
+      if(this.progress<1||this.sample.count<4)return null;
+      const mean=this.sample.mean;
+      this.pause();
+      if(this.step==='center'){this.center=mean;this.step='up';}
+      else if(this.step==='up'){this.high=mean;this.step='down';}
+      else if(this.step==='down'){
+        this.axis=measuredUp(this.center,this.high,mean);
+        if(this.axis)this.step='return';
+      }else return {axis:this.axis,center:mean};
+      return null;
+    }
+  }
   class ExploreController {
-    constructor() { this.cursor=[.5,.5]; this.reset(); }
+    constructor() { this.cursor=[.5,.5]; this.upAxis=[1,0]; this.reset(); }
     reset(keepCursor = false) {
       if (!keepCursor) this.cursor=[.5,.5];
       this.id=null; this.position=null; this.time=null; this.enteredAt=null;
       this.missingAt=null; this.mode=''; this.candidate='unknown'; this.candidateAt=0;
       this.gesture='unknown'; this.latched=null; this.armed=false; this.canSelect=false;
+      this.calibration=null;
+      this.resetCenter();
+    }
+    setUpAxis(axis){
+      if(!Array.isArray(axis)||axis.length!==2||!axis.every(Number.isFinite)||Math.abs(Math.hypot(...axis)-1)>.001)return false;
+      this.upAxis=axis.slice();
+      this.calibration=null;
+      this.resetCenter();
+      return true;
+    }
+    startCalibration(){
+      this.resetCenter();
+      this.calibration=new VerticalCalibration();
+    }
+    cancelCalibration(){
+      this.calibration=null;
       this.resetCenter();
     }
     resetCenter() {
       this.center=null;
       this.centerSample=null;
       this.rates=[0,0];
+      this.lastHeight=null;
     }
-    recenter() {
-      if(this.mode!=='sphere'||!this.position||!this.armed||this.gesture!=='open'||this.candidate!=='open')return false;
-      this.center=this.position.slice(0,2);
+    recenter(point=this.position) {
+      if(this.calibration||this.mode!=='sphere'||!point||!this.armed||this.gesture!=='open'||this.candidate!=='open')return false;
+      this.center=point.slice();
       this.centerSample=null;
       this.rates=[0,0];
+      this.lastHeight=0;
       return true;
     }
     steer(output, dt) {
-      const offset=this.center.map((origin,i)=>this.position[i]-origin);
+      const x=this.position[0]-this.center[0], height=vertical(this.position,this.center,this.upAxis);
+      // Suppress isolated tracking spikes beyond full speed. A genuine
+      // sustained displacement is accepted on the following consistent frame.
+      const spike=Math.abs(height)>FULL_THROW&&Math.abs(height-this.lastHeight)>Math.max(85,dt*3.5);
+      this.lastHeight=height;
+      const offset=[x,spike||Math.abs(height)<=5?0:height];
       const radius=Math.hypot(...offset);
       output.offset=offset;
       if(radius<=CENTER_RADIUS){
@@ -310,6 +383,7 @@
       const output={actions:[],present:false,armed:false,gesture:'unknown',candidate:'unknown',
         phase:'waiting',progress:0,yawRate:0,pitchRate:0,cursor:this.cursor.slice(),velocity:[0,0],offset:null};
       if (!Number.isFinite(now) || !context?.enabled) { this.reset(true); return output; }
+      if(this.calibration&&(context.mode!=='sphere'||!context.ready))this.cancelCalibration();
       const hands=(Array.isArray(frame?.hands)?frame.hands:[]).filter(h=>h &&
         (typeof h.id==='number'||typeof h.id==='string') && Array.isArray(h.palmPosition) && h.palmPosition.length===3 &&
         h.palmPosition.every(v=>Number.isFinite(v)&&Math.abs(v)<3000) && Number.isFinite(h.grabStrength));
@@ -317,6 +391,8 @@
       if (this.id===null) hand=hands.find(h=>h.type==='right')||hands[0];
       if (!hand || frame?.trackingActive===false) {
         if(this.missingAt===null)this.missingAt=now;
+        this.calibration?.pause();
+        if(this.calibration&&this.id!==null&&(now-this.missingAt>350||frame?.trackingActive===false))this.startCalibration();
         if(now-this.missingAt>350||frame?.trackingActive===false){this.id=null;this.resetCenter();}
         this.position=null;this.time=null;this.enteredAt=null;this.armed=false;
         this.candidate='unknown';this.gesture='unknown';this.canSelect=false;this.rates=[0,0];this.latched=null;
@@ -333,7 +409,7 @@
       if(changedMode||(gap&&!briefLoss)||!context.ready)this.resetCenter();
       this.id=hand.id;
       const dt=this.time===null?16:clamp(now-this.time,1,60), position=hand.palmPosition.slice();
-      const delta=this.position&&!changedMode ? [position[0]-this.position[0],position[1]-this.position[1]] : [0,0];
+      const delta=this.position&&!changedMode ? [position[0]-this.position[0],vertical(position,this.position,this.upAxis)] : [0,0];
       this.position=position;this.time=now;
       const raw=handPose(hand), duration=raw==='index'?240:180;
       if(raw!==this.candidate){this.candidate=raw;this.candidateAt=now;}
@@ -343,12 +419,27 @@
       Object.assign(output,{present:true,handId:this.id,palm:position,armed:this.armed,
         gesture:this.gesture,candidate:raw,progress:clamp(held/duration,0,1),cursor:this.cursor.slice(),
         phase:context.ready?'settling':'transition'});
+      if(this.calibration){
+        if(gap&&!briefLoss)this.startCalibration();
+        if(raw!=='open'||this.gesture!=='open')this.calibration.pause();
+        else{
+          const result=this.calibration.update(position,now);
+          if(result){
+            this.setUpAxis(result.axis);
+            this.recenter(result.center);
+            output.calibrated=true;
+            output.phase='stationary';output.offset=[0,0];
+            return output;
+          }
+        }
+        output.phase='calibrating';
+        return output;
+      }
       if(context.mode==='sphere'&&context.ready&&raw==='open'&&!this.center){
         // Only acquire a neutral point while the palm is steady. Never adapt
         // the center to a held offset, however long the user keeps it there.
-        const [x,y]=position, sample=this.centerSample;
-        if(!sample||Math.hypot(x-sample.x,y-sample.y)>6)this.centerSample={x,y,at:now};
-        if(now-this.centerSample.at<180||!this.recenter()){
+        this.centerSample=steadyPoint(this.centerSample,position,now,6);
+        if(now-this.centerSample.at<180||this.centerSample.count<3||!this.recenter(this.centerSample.mean)){
           output.phase='centering';
           return output;
         }

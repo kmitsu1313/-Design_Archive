@@ -65,6 +65,73 @@ test('manual recentering uses the active open palm and does not change the lens'
  assert.ok(r.step({palmPosition:[20,305,15]}).yawRate<0);
  r.context.mode='category';r.hold('fist');assert.equal(r.input.recenter(),false);
 });
+function learn(r,high,low,center=[0,260,0]){
+ r.hold();r.input.startCalibration();
+ for(const [point,step] of [[center,'up'],[high,'down'],[low,'return'],[center,null]]){
+  const frames=[r.step({palmPosition:point}),...r.hold('open',24)];
+  assert.ok(frames.every(o=>o.pitchRate===0&&o.yawRate===0&&!o.actions.length));
+  assert.equal(r.input.calibration?.step??null,step);
+ }
+}
+test('calibration separates up and down even if both have the same +149 mm depth error',()=>{
+ const r=rig();
+ learn(r,[0,409,-60],[0,409,60]);
+ assert.deepEqual(r.input.upAxis,[0,-1]);
+ for(const y of [409,260,380]){
+  const up=r.step({palmPosition:[0,y,-35]});assert.ok(up.pitchRate>0);assert.deepEqual(up.offset,[0,35]);
+  assert.ok(r.hold().every(o=>o.pitchRate>0));
+  const down=r.step({palmPosition:[0,y,35]});assert.ok(down.pitchRate<0);assert.deepEqual(down.offset,[0,-35]);
+  assert.ok(r.hold().every(o=>o.pitchRate<0));
+  assert.equal(r.step({palmPosition:[0,y,0]}).pitchRate,0);
+ }
+});
+test('a tilted or inverted sensor learns screen-up and rejects the perpendicular depth direction',()=>{
+ for(const [y,z] of [[1,0],[-1,0],[.6,-.8],[.8,.6],[0,1]]){
+  const r=rig();
+  const point=(dy,depth=0)=>[0,260+y*dy-z*depth,z*dy+y*depth];
+  learn(r,point(60),point(-60));
+  assert.equal(r.step({palmPosition:point(0,120)}).pitchRate,0);
+  assert.ok(r.step({palmPosition:point(45,30)}).pitchRate>0);
+  assert.ok(r.step({palmPosition:point(-45,30)}).pitchRate<0);
+  assert.equal(r.step({palmPosition:point(0,30)}).pitchRate,0);
+ }
+});
+test('unequal reach during calibration does not favor the longer gesture',()=>{
+ const r=rig();learn(r,[0,409,-60],[0,349,60]);
+ assert.deepEqual(r.input.upAxis,[0,-1]);
+ assert.equal(r.step({palmPosition:[0,409,0]}).pitchRate,0);
+ assert.ok(r.step({palmPosition:[0,409,30]}).pitchRate<0);
+});
+test('calibration ignores gestures, small movements, and two samples on the same side of the center',()=>{
+ const r=rig();r.hold();r.input.startCalibration();r.hold('open',22);
+ assert.deepEqual(r.hold('fist',24).flatMap(o=>o.actions),[]);
+ r.step({palmPosition:[140,270,0]});r.hold('open',35);
+ assert.equal(r.input.calibration.step,'up');
+ r.step({palmPosition:[0,320,0]});r.hold('open',22);
+ r.step({palmPosition:[0,420,0]});r.hold('open',22);
+ assert.equal(r.input.calibration.step,'down');
+ r.lost();r.lost(400);assert.equal(r.input.calibration.step,'center');
+ r.input.cancelCalibration();assert.equal(r.input.calibration,null);
+ assert.deepEqual(r.input.upAxis,[1,0]);assert.equal(r.hold().at(-1).pitchRate,0);
+});
+test('a single large height spike or vertical noise during horizontal motion cannot start a flip',()=>{
+ const r=rig();r.hold();
+ assert.equal(r.step({palmPosition:[0,409,0]}).pitchRate,0);
+ assert.equal(r.step({palmPosition:[0,260,0]}).pitchRate,0);
+ assert.equal(r.step({palmPosition:[0,111,0]}).pitchRate,0);
+ const o=r.step({palmPosition:[35,264,0]});assert.ok(o.yawRate>0);assert.equal(o.pitchRate,0);
+ assert.ok(r.step({palmPosition:[0,310,0]}).pitchRate>0);
+ assert.ok(r.step({palmPosition:[0,210,0]}).pitchRate<0);
+});
+test('new centers preserve the learned axis and the magnifier follows the same physical up direction',()=>{
+ const r=rig();assert.equal(r.input.setUpAxis([0,0]),false);assert.equal(r.input.setUpAxis([NaN,1]),false);
+ r.input.setUpAxis([0,-1]);r.hold();r.step({palmPosition:[30,370,80]});r.input.recenter();
+ assert.equal(r.step({palmPosition:[30,260,80]}).pitchRate,0);
+ assert.ok(r.step({palmPosition:[30,260,55]}).pitchRate>0);
+ r.context.mode='category';r.hold('fist');
+ assert.ok(r.step({palmPosition:[30,200,25]}).cursor[1]<.5);
+ r.input.reset();assert.deepEqual(r.input.upAxis,[0,-1]);
+});
 test('a brief dropout or uncertain fingers do not change the center, but a long loss requires a new one',()=>{
  const r=rig();r.hold();r.step({palmPosition:[-36,260,0]});
  assert.equal(r.step({extendedFingers:[false,true,true,false,false],grabStrength:.5}).yawRate,0);

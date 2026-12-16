@@ -111,6 +111,59 @@ test('the steering indicator and center button change the neutral position witho
  }finally{stop();await browser.close();}
 });
 
+test('guided vertical calibration keeps the dot and sphere in sync through a reversal, center, and reload',async()=>{
+ const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
+ try{
+  await start(page);
+  const sample=(y,z)=>{data.hands=[{...hand(),palmPosition:[0,y,z]}];};
+  const waitStep=step=>page.waitForFunction(value=>DRCLeap.getState().calibration===value,step,{timeout:5000});
+  const waitDirection=direction=>page.waitForFunction(sign=>{
+   const dot=document.querySelector('.leap-axis i'),r=dot.getBoundingClientRect(),c=dot.parentElement.getBoundingClientRect();
+   const delta=(c.top+c.bottom-r.top-r.bottom)/2;
+   return !dot.hidden&&Math.sign(delta)===sign&&Math.sign(DRCLeap.getState().pitchRate)===sign;
+  },direction,{timeout:4000});
+  const before=await page.evaluate(()=>DRCSphere.getState().pitch);
+  await page.getByRole('button',{name:'校准上下',exact:true}).click();
+  await waitStep('up');sample(409,-60);await waitStep('down');
+  sample(409,60);await waitStep('return');sample(260,0);await waitStep(null);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().pitch),before);
+  assert.deepEqual(await page.evaluate(()=>DRCLeap.getState().upAxis),[0,-1]);
+  sample(409,-50);await waitDirection(1);
+  await page.waitForFunction(a=>DRCSphere.getState().pitch>a+.04,before,{timeout:3000});
+  sample(409,50);await waitDirection(-1);
+  const down=await page.evaluate(()=>DRCSphere.getState().pitch);
+  await page.waitForFunction(a=>DRCSphere.getState().pitch<a-.04,down,{timeout:3000});
+  sample(409,0);await waitDirection(0);
+  const neutral=await page.evaluate(()=>DRCSphere.getState().pitch);await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().pitch),neutral);
+  await page.reload();await page.waitForFunction(()=>window.DRCLeap);
+  assert.deepEqual(await page.evaluate(()=>DRCLeap.getState().upAxis),[0,-1]);
+  // The standalone fixture, unlike the dashboard, requires a manual connection.
+  await page.getByRole('button',{name:'连接设备',exact:true}).click();
+  await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary',null,{timeout:5000});
+  assert.equal(await page.getByRole('combobox',{name:'上下控制方向'}).inputValue(),'custom');
+  sample(260,-40);await waitDirection(1);
+  assert.deepEqual(errors,[]);
+ }finally{stop();await browser.close();}
+});
+test('switching vertical presets pauses rotation and the reverse switch also reverses the indicator',async()=>{
+ const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
+ try{
+  await start(page);
+  await page.getByRole('combobox',{name:'上下控制方向'}).selectOption('front');
+  await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary'&&DRCLeap.getState().upAxis[1]===-1);
+  data.hands=[{...hand(),palmPosition:[0,409,35]}];
+  await page.waitForFunction(()=>DRCLeap.getState().pitchRate<0&&document.querySelector('.leap-readout').textContent.startsWith('↓'));
+  await page.getByRole('checkbox',{name:'上下反向'}).check();
+  await page.waitForFunction(()=>DRCLeap.getState().pitchRate>0&&document.querySelector('.leap-readout').textContent.startsWith('↑'));
+  await page.getByRole('button',{name:'校准上下',exact:true}).click();
+  await page.getByRole('button',{name:'取消校准',exact:true}).click();
+  await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary');
+  assert.deepEqual(await page.evaluate(()=>DRCLeap.getState().upAxis),[0,-1]);
+  assert.deepEqual(errors,[]);
+ }finally{stop();await browser.close();}
+});
+
 test('edge-only plane panning, diagonal panning and stream interruption',async()=>{
  const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
  try{

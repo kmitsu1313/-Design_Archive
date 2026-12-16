@@ -10,6 +10,8 @@
     '<div class="leap-actions"><button data-leap="connect">连接设备</button><button data-leap="demo">模拟体验</button><button data-leap="reset">回到球体</button></div>',
     '<label class="leap-sensitivity">旋转灵敏度 <input aria-label="手势灵敏度" type="range" min=".4" max="2.5" step=".1" value="1"></label>',
     '<div class="leap-directions"><label><input type="checkbox" data-flip="x">左右反向</label><label><input type="checkbox" data-flip="y">上下反向</label></div>',
+    '<div class="leap-mount" hidden><select aria-label="上下控制方向"><option value="desk">平放 · 抬高放低</option><option value="front">朝向人 · 沿屏幕上下</option><option value="custom" hidden>按手势校准</option></select><button data-leap="calibrate">校准上下</button></div>',
+    '<div class="leap-guide" hidden><span role="status"></span><progress max="1" value="0" aria-label="手掌停稳进度"></progress></div>',
     '<div class="leap-steering" hidden><span class="leap-axis" aria-hidden="true"><i></i></span><span class="leap-readout"></span><button data-leap="center" disabled>设为中心</button></div>',
     '<p class="leap-help">张手偏移持续转球，越远越快，回中停转<br>握拳展开当前分类，移动放大镜<br>食指打开高亮资料 · 握拳返回<br>张手恢复球体</p>',
     '<div class="leap-demo" hidden><div class="leap-pad">在这里移动鼠标，模拟手掌平移</div>',
@@ -18,6 +20,25 @@
   const status=dock.querySelector('.leap-status'),connectButton=dock.querySelector('[data-leap="connect"]'),demoButton=dock.querySelector('[data-leap="demo"]');
   const demoPanel=dock.querySelector('.leap-demo'),pad=dock.querySelector('.leap-pad'),sensitivity=dock.querySelector('input[type="range"]');
   const steering=dock.querySelector('.leap-steering'),dot=steering.querySelector('i'),readout=steering.querySelector('.leap-readout'),centerButton=steering.querySelector('button');
+  const mount=dock.querySelector('.leap-mount'),axisChoice=mount.querySelector('select'),calibrate=mount.querySelector('button');
+  const guide=dock.querySelector('.leap-guide'),prompt=guide.querySelector('span'),meter=guide.querySelector('progress');
+  const flipX=dock.querySelector('[data-flip="x"]'),flipY=dock.querySelector('[data-flip="y"]');
+  const axisKey='drc.leap.vertical.v1',axes={desk:[1,0],front:[0,-1]};
+  try{
+    const saved=JSON.parse(localStorage.getItem(axisKey));
+    if(saved&&['desk','front','custom'].includes(saved.mode)){
+      if(input.setUpAxis(saved.custom)){
+        axes.custom=input.upAxis.slice();axisChoice.querySelector('[value="custom"]').hidden=false;
+      }
+      if(input.setUpAxis(axes[saved.mode]))axisChoice.value=saved.mode;
+    }
+  }catch{/* Storage may be unavailable in an embedded preview. */}
+  function saveAxis(){
+    try{localStorage.setItem(axisKey,JSON.stringify({mode:axisChoice.value,custom:axes.custom}));}catch{}
+  }
+  const guideText={center:'1/4　张开手掌，在中间停稳',up:'2/4　向上移约 6 厘米，停稳',
+    down:'3/4　移到中心下方约 6 厘米，停稳',return:'4/4　回到中间停稳，完成校准'};
+  const signed=(pair)=>[flipX.checked?-pair[0]:pair[0],flipY.checked?-pair[1]:pair[1]];
   const reticle=document.createElement('div');reticle.className='leap-reticle';reticle.hidden=true;reticle.setAttribute('aria-hidden','true');
   const targetLabel=document.createElement('div');targetLabel.className='leap-target';targetLabel.hidden=true;
   const lens=document.createElement('div');lens.className='leap-lens';lens.hidden=true;lens.setAttribute('aria-hidden','true');lens.inert=true;
@@ -81,6 +102,12 @@
       else if(now-lastNewFrame>200){streamActive=false;clearInput();errorMessage='数据帧已停止更新';return;}
     }
     output=input.update(frame,now,context());
+    if(output.calibrated){
+      axes.custom=input.upAxis.slice();
+      axisChoice.querySelector('[value="custom"]').hidden=false;axisChoice.value='custom';
+      flipY.checked=false;
+      saveAxis();feedback='上下已校准 · 已居中';feedbackUntil=now+1700;
+    }
     sphere.setHandPresent(output.present);
     for(const action of output.actions)execute(action,now);
   }
@@ -121,6 +148,7 @@
     if(!state.ready)return '正在展开 / 恢复馆藏';
     if(errorMessage)return errorMessage;
     if(!streamActive&&!simulation)return '等待设备追踪数据';
+    if(input.calibration)return '校准中 · 球体暂停';
     if(!output.present)return state.mode==='sphere'?'未检测到手，球体缓慢待机':'未检测到手，保留浏览位置';
     if(output.phase==='centering')return '张手停稳，正在设置中心';
     if(!output.armed)return '请自然张手或握拳，等待手型稳定';
@@ -130,9 +158,22 @@
     return output.phase==='stationary'?'已居中 · 球体静止':'等待手型稳定';
   }
   function showSteering(state,available){
-    steering.hidden=!active()||state.mode!=='sphere'||!state.ready;
+    const hidden=!active()||state.mode!=='sphere'||!state.ready;
+    mount.hidden=hidden||simulation;
+    const calibration=input.calibration;
+    axisChoice.disabled=Boolean(calibration);flipY.disabled=Boolean(calibration);
+    calibrate.disabled=!available&&!calibration;
+    const label=calibration?'取消校准':'校准上下';
+    if(calibrate.textContent!==label)calibrate.textContent=label;
+    guide.hidden=hidden||!calibration;
+    if(calibration){
+      const hint=output.candidate==='open'?guideText[calibration.step]:'请保持同一只手张开';
+      if(prompt.textContent!==hint)prompt.textContent=hint;
+      meter.value=calibration.progress;
+    }
+    steering.hidden=hidden||Boolean(calibration);
     if(steering.hidden)return;
-    const offset=available&&output.offset;
+    const offset=available&&output.offset&&signed(output.offset);
     centerButton.disabled=!offset;
     dot.hidden=!offset;
     let value='请张手停稳';
@@ -140,26 +181,38 @@
       const distance=Math.hypot(...offset),scale=17/Math.max(FULL_THROW,distance);
       dot.style.transform='translate('+offset[0]*scale+'px,'+(-offset[1]*scale)+'px)';
       const speed=Math.hypot(...appliedRates)*180/Math.PI;
-      value=output.phase==='stationary'?'中心区 · 0°/s':(distance/10).toFixed(1)+' cm · '+speed.toFixed(1)+'°/s';
+      const direction=['→','↗','↑','↖','←','↙','↓','↘'][(Math.round(Math.atan2(offset[1],offset[0])*4/Math.PI)+8)%8];
+      value=output.phase==='stationary'?'中心区 · 0°/s':direction+' '+(distance/10).toFixed(1)+' cm · '+speed.toFixed(1)+'°/s';
     }
     if(readout.textContent!==value)readout.textContent=value;
   }
+  axisChoice.addEventListener('change',()=>{
+    if(!input.setUpAxis(axes[axisChoice.value]))return;
+    flipY.checked=false;saveAxis();clearInput();
+  });
   dock.addEventListener('pointerdown',event=>event.stopPropagation());
   dock.addEventListener('click',event=>{
     event.stopPropagation();const action=event.target.closest('[data-leap]')?.dataset.leap,pose=event.target.closest('[data-pose]')?.dataset.pose;
     if(action==='connect'){if(wantConnection)disconnect();else connect();}
     else if(action==='demo'){if(simulation)stopDemo();else startDemo();}
     else if(action==='reset'){sphere.reset();clearInput();}
-    else if(action==='center'&&live(performance.now())&&context().ready&&output.offset&&input.recenter()){
-      Object.assign(output,{yawRate:0,pitchRate:0,offset:[0,0],phase:'stationary'});
-      appliedRates=[0,0];
-      feedback='已将当前手掌位置设为中心';feedbackUntil=performance.now()+1200;
+    else if(action==='calibrate'&&!simulation&&context().ready){
+      const cancel=Boolean(input.calibration);
+      clearInput();
+      if(!cancel)input.startCalibration();
+      feedbackUntil=0;
+    }
+    else if(action==='center'&&live(performance.now())&&context().ready&&output.offset){
+      input.resetCenter();
+      Object.assign(output,{yawRate:0,pitchRate:0,offset:null,phase:'centering'});
+      appliedRates=[0,0];feedbackUntil=0;
     }
     if(pose&&simulation){demoPose=pose;manualDemoUntil=0;for(const button of dock.querySelectorAll('[data-pose]'))button.setAttribute('aria-pressed',String(button.dataset.pose===pose));}
   });
   pad.addEventListener('pointermove',event=>{
     const r=pad.getBoundingClientRect();
-    demoPosition=[((event.clientX-r.left)/r.width-.5)*360,260+(.5-(event.clientY-r.top)/r.height)*300,0];manualDemoUntil=0;
+    const height=(.5-(event.clientY-r.top)/r.height)*300;
+    demoPosition=[((event.clientX-r.left)/r.width-.5)*360,260+height*input.upAxis[0],height*input.upAxis[1]];manualDemoUntil=0;
   });
   addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);addEventListener('pagehide',disconnect);
   addEventListener('error',event=>{errorMessage=String(event.message||'页面错误').slice(0,180);});
@@ -206,10 +259,10 @@
     if(previousPresent&&!present){lossAt=now;lossRates=appliedRates.slice();}
     if(present)lossAt=null;
     appliedRates=[0,0];panRate=[0,0];
-    if(available&&state.mode==='sphere'){
+    if(available&&state.mode==='sphere'&&!input.calibration){
       if(present&&output.armed&&output.gesture==='open'&&output.candidate==='open'){
-        const gain=Number(sensitivity.value),sx=dock.querySelector('[data-flip="x"]').checked?-1:1,sy=dock.querySelector('[data-flip="y"]').checked?-1:1;
-        appliedRates=[(output.yawRate||0)*gain*sx,(output.pitchRate||0)*gain*sy];
+        const gain=Number(sensitivity.value);
+        appliedRates=signed([(output.yawRate||0)*gain,(output.pitchRate||0)*gain]);
       }else if(!present){
         const elapsed=lossAt===null?1500:now-lossAt,decay=Math.exp(-elapsed/260),idle=.006*Math.min(1,Math.max(0,(elapsed-650)/600));
         appliedRates=[lossRates[0]*decay+idle,lossRates[1]*decay];
@@ -228,14 +281,14 @@
     reticle.hidden=!selecting||state.mode!=='sphere';targetLabel.hidden=!selecting||state.mode==='detail';
     reticle.classList.toggle('is-ready',Boolean(target));reticle.style.setProperty('--leap-progress',String(output.progress||0));
     if(selecting&&state.mode==='category'&&present&&output.armed)drawLens(output.cursor,state);else lens.hidden=true;
-    targetLabel.textContent=now<feedbackUntil?feedback:target?target.title+(state.mode==='sphere'?' · 握拳展开所属分类':' · 伸出食指打开'):(state.mode==='category'?'移动放大镜，让中心对准资料':'张手移动，选择中心资料');
+    targetLabel.textContent=input.calibration?prompt.textContent:now<feedbackUntil?feedback:target?target.title+(state.mode==='sphere'?' · 握拳展开所属分类':' · 伸出食指打开'):(state.mode==='category'?'移动放大镜，让中心对准资料':'张手移动，选择中心资料');
     if(simulation)setMessage('模拟模式 · '+activity());else if(wantConnection&&connection==='connected')setMessage(activity());
     dock.querySelector('[data-leap="reset"]').disabled=!state.ready;
     telemetry(now);requestAnimationFrame(render);
   }
   window.DRCLeap=Object.freeze({
     getState:()=>({connection,simulation,message,handPresent:output.present,armed:output.armed,gesture:output.gesture,candidate:output.candidate,phase:output.phase,scope:'sphere-only',fps,
-      yawRate:appliedRates[0],pitchRate:appliedRates[1],offset:output.offset?.slice()||null,cursor:(output.cursor||input.cursor).slice(),panRate:panRate.slice(),velocity:output.velocity||[0,0],
+      yawRate:appliedRates[0],pitchRate:appliedRates[1],offset:output.offset?signed(output.offset):null,upAxis:input.upAxis.slice(),calibration:input.calibration?.step||null,cursor:(output.cursor||input.cursor).slice(),panRate:panRate.slice(),velocity:output.velocity||[0,0],
       target:target?{id:target.id,title:target.title,type:target.type}:null,lensVisible:!lens.hidden}),
     connect,disconnect,
     simulateFrame(frame){if(!simulation)return false;manualDemoUntil=performance.now()+1000;accept(frame);return true;}

@@ -18,9 +18,13 @@
 .leap-axis{position:relative;width:42px;height:42px;border:1px solid #ced8c6;border-radius:50%;background:linear-gradient(#dce3d6,#dce3d6) center/1px 100% no-repeat,linear-gradient(#dce3d6,#dce3d6) center/100% 1px no-repeat,#f6f8f1}
 .leap-axis i{position:absolute;top:50%;left:50%;width:7px;height:7px;border-radius:50%;margin:-3.5px;background:#526b39}
 .leap-readout{flex:1;font-variant-numeric:tabular-nums}
-.leap-steering button{padding:5px 8px;border:1px solid #bdcbb4;border-radius:6px;background:#f6f8f1;font:inherit;color:inherit;cursor:pointer}
-.leap-steering button:hover{background:#e8efdf}
-.leap-steering button:disabled{opacity:.45;cursor:default}
+.leap-mount:not([hidden]){display:flex;gap:8px;align-items:center;margin-top:9px;font-size:11px;color:#526047}
+.leap-mount select{flex:1;min-width:0;padding:5px;border:1px solid #dcded6;border-radius:6px;background:white;font:inherit;color:inherit;cursor:pointer}
+.leap-steering button,.leap-mount button{padding:5px 8px;border:1px solid #bdcbb4;border-radius:6px;background:#f6f8f1;font:inherit;color:inherit;cursor:pointer}
+.leap-steering button:hover,.leap-mount button:hover{background:#e8efdf}
+.leap-steering button:disabled,.leap-mount button:disabled{opacity:.45;cursor:default}
+.leap-guide:not([hidden]){display:grid;gap:6px;margin-top:10px;padding:10px 8px;background:#f3f6ef;border-radius:6px;color:#415833}
+.leap-guide progress{width:100%;height:6px;accent-color:#637c4b}
 .leap-demo{margin-top:12px}
 .leap-pad{display:grid;place-items:center;height:90px;margin-bottom:8px;border:1px dashed #a9b59c;border-radius:7px;background:linear-gradient(90deg,transparent 49.5%,#dce3d6 50%,transparent 50.5%),linear-gradient(transparent 49.5%,#dce3d6 50%,transparent 50.5%),#f6f8f1;color:#7b876d;font-size:10px;touch-action:none;user-select:none;cursor:move}
 .leap-reticle{position:fixed;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);border:1px solid #89977d;border-radius:50%;pointer-events:none;z-index:1500;box-shadow:0 0 0 5px #ffffff88}
