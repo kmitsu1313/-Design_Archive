@@ -27,7 +27,7 @@ async function wire(page){
 }
 async function start(page){
  await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>window.DRCSphere?.getState().ready);
- await page.getByRole('button',{name:'连接设备',exact:true}).click();await page.waitForFunction(()=>DRCLeap.getState().armed);
+ await page.getByRole('button',{name:'连接设备',exact:true}).click();await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary');
 }
 async function pose(page,data,value){const current=data.hands[0]||hand();data.hands=[{...current,grabStrength:value==='fist'?1:0,extendedFingers:fingers[value]}];await page.waitForTimeout(330);}
 async function unfold(page,data){
@@ -51,14 +51,19 @@ async function pointAtBook(page,data){
  return goal.id;
 }
 
-test('1B/2A/3C: move-stop, selected category, lens, index detail and both returns',async()=>{
+test('a held offset drives the actual sphere until centered, followed by category, lens, index detail and both returns',async()=>{
  const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
  try{
-  await start(page);const initial=await page.evaluate(()=>DRCSphere.getState().yaw);
-  for(let i=1;i<=10;i++){data.hands=[hand('open',i*3,260+i)];await page.waitForTimeout(35);}
-  assert.ok(Math.abs(await page.evaluate(()=>DRCSphere.getState().yaw)-initial)>.025);
-  await page.waitForTimeout(180);const stopped=await page.evaluate(()=>DRCSphere.getState().yaw);await page.waitForTimeout(250);
-  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),stopped);
+  await start(page);
+  data.hands=[hand('open',20,270)];
+  await page.waitForFunction(()=>DRCLeap.getState().yawRate>.08&&DRCLeap.getState().velocity.every(v=>v===0));
+  const moving=await page.evaluate(()=>DRCSphere.getState());
+  await page.waitForFunction(s=>DRCSphere.getState().yaw>s.yaw+.03&&DRCSphere.getState().pitch>s.pitch+.015,moving,{timeout:3000});
+  data.hands=[hand()];
+  await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary'&&DRCLeap.getState().yawRate===0);
+  const stopped=await page.evaluate(()=>DRCSphere.getState());await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),stopped.yaw);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().pitch),stopped.pitch);
   await unfold(page,data);
   assert.ok(await page.locator('.leap-lens .tile').count()>0);
   const stable=await page.evaluate(()=>DRCSphere.getState());await page.waitForTimeout(300);
@@ -78,6 +83,30 @@ test('1B/2A/3C: move-stop, selected category, lens, index detail and both return
   assert.equal(await page.evaluate(()=>DRCLeap.getState().target?.id),chosen);
   await pose(page,data,'open');await page.waitForFunction(()=>DRCSphere.getState().mode==='sphere'&&DRCSphere.getState().ready);
   assert.equal(await page.evaluate(()=>DRCLeap.getState().lensVisible),false);
+  await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary');
+  assert.deepEqual(await page.evaluate(()=>DRCLeap.getState().offset),[0,0]);
+  assert.deepEqual(errors,[]);
+ }finally{stop();await browser.close();}
+});
+
+test('the steering indicator and center button change the neutral position without resetting the sphere',async()=>{
+ const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
+ try{
+  await start(page);
+  data.hands=[hand('open',20)];
+  await page.waitForFunction(()=>document.querySelector('.leap-readout').textContent.includes('2.0 cm')&&DRCLeap.getState().yawRate>.08);
+  const slow=await page.evaluate(()=>DRCLeap.getState().yawRate);
+  data.hands=[hand('open',60)];await page.waitForFunction(s=>DRCLeap.getState().yawRate>4*s,slow);
+  await page.getByRole('button',{name:'设为中心',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.leap-readout').textContent.includes('中心区'));
+  const rest=await page.evaluate(()=>DRCSphere.getState().yaw);
+  await page.waitForTimeout(270);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),rest);
+  assert.deepEqual(await page.evaluate(()=>DRCLeap.getState().offset),[0,0]);
+  data.hands=[hand('open',35)];await page.waitForFunction(()=>DRCLeap.getState().yawRate<-.1);
+  data.stale=true;await page.waitForFunction(()=>!DRCLeap.getState().handPresent);
+  const frozen=await page.evaluate(()=>DRCSphere.getState().yaw);await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>DRCSphere.getState().yaw),frozen);
   assert.deepEqual(errors,[]);
  }finally{stop();await browser.close();}
 });
@@ -104,7 +133,7 @@ test('a hand leaving the field decelerates to a very slow idle; a stationary rea
  const {browser,page,errors}=await setup(),{data,stop}=await wire(page);
  try{
   await start(page);
-  for(let i=1;i<=10;i++){data.hands=[hand('open',i*5)];await page.waitForTimeout(25);}
+  data.hands=[hand('open',50)];await page.waitForFunction(()=>DRCLeap.getState().yawRate>.39);
   const peak=await page.evaluate(()=>DRCLeap.getState().yawRate);assert.ok(peak>.2);
   data.hands=[];await page.waitForFunction(()=>!DRCLeap.getState().handPresent);
   await page.waitForTimeout(100);const decayed=await page.evaluate(()=>DRCLeap.getState().yawRate);

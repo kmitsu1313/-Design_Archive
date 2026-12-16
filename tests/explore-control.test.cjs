@@ -10,16 +10,77 @@ function rig(mode='sphere'){
  return {input,context,step,hold,get now(){return now},lost(ms=20){now+=ms;return input.update({hands:[]},now,context);}};
 }
 
-test('1B: movement rotates; holding a displaced hand stops without returning to an origin',()=>{
+test('a small held offset keeps rotating even when the palm has zero velocity; returning to center stops immediately',()=>{
  const r=rig();r.hold();
  assert.ok(r.step({palmPosition:[20,260,0]}).yawRate>0);
- const output=r.hold('open',10).at(-1);
+ const held=r.hold('open',500);
+ assert.ok(held.every(o=>o.yawRate>0&&o.pitchRate===0));
+ const last=held.at(-1);
+ assert.deepEqual(last.velocity,[0,0]);assert.deepEqual(last.offset,[20,0]);
+ assert.ok(last.yawRate*180/Math.PI>4&&last.yawRate*180/Math.PI<6);
+ const output=r.step({palmPosition:[0,260,0]});
  assert.equal(output.yawRate,0);assert.equal(output.pitchRate,0);assert.equal(output.phase,'stationary');
 });
-test('faster translation yields a faster rotation, including diagonals',()=>{
- function movement(delta){const r=rig();r.hold();let result;for(let i=1;i<=8;i++)result=r.step({palmPosition:[i*delta,260+i*delta,0]});return result;}
- const slow=movement(1),fast=movement(4);
- assert.ok(fast.yawRate>slow.yawRate);assert.ok(fast.pitchRate>0);
+test('rotation depends on distance, not approach speed, and stays bounded in diagonal directions',()=>{
+ function movement(x,y,steps=1){
+  const r=rig();r.hold();
+  for(let i=1;i<=steps;i++)r.step({palmPosition:[i*x/steps,260+i*y/steps,0]});
+  const o=r.hold('open',75).at(-1);
+  return Math.hypot(o.yawRate,o.pitchRate);
+ }
+ assert.ok(movement(10,0)>0);
+ assert.ok(movement(10,0)<movement(40,0)&&movement(40,0)<movement(90,0));
+ assert.ok(Math.abs(movement(40,0)-movement(40,0,50))<1e-8);
+ assert.ok(Math.abs(movement(50,0)-movement(-30,40))<1e-8);
+ assert.ok(Math.abs(movement(500,500)*180/Math.PI-70)<1e-8);
+});
+test('coming part way back slows the same direction, crossing center reverses it',()=>{
+ const r=rig();r.hold();r.step({palmPosition:[95,260,0]});
+ const peak=r.hold().at(-1).yawRate;
+ const partial=r.step({palmPosition:[25,260,0]});
+ assert.ok(partial.yawRate>0&&partial.yawRate<peak);
+ assert.ok(r.step({palmPosition:[-50,260,0]}).yawRate<0);
+ for(const [x,y] of [[0,35],[0,-35],[-20,20],[20,20],[20,-20],[-20,-20]]){
+  const o=r.step({palmPosition:[x,260+y,0]});
+  assert.equal(Math.sign(o.yawRate),Math.sign(x));assert.equal(Math.sign(o.pitchRate),Math.sign(y));
+ }
+});
+test('initial centering waits for a steady hand and rejects small XY jitter and depth motion',()=>{
+ const r=rig();
+ for(let i=0;i<20;i++){
+  const o=r.step({palmPosition:[i*9,320,0]});
+  assert.equal(o.phase,'centering');assert.equal(o.yawRate,0);
+ }
+ assert.deepEqual(r.hold().at(-1).offset,[0,0]);
+ for(const [dx,dy] of [[-4,5],[7,0],[0,-6]]){
+  const o=r.step({palmPosition:[171+dx,320+dy,130]});
+  assert.equal(o.yawRate,0);assert.equal(o.pitchRate,0);
+ }
+});
+test('manual recentering uses the active open palm and does not change the lens',()=>{
+ const r=rig();assert.equal(r.input.recenter(),false);
+ r.hold();r.step({palmPosition:[38,305,15]});
+ assert.equal(r.input.recenter(),true);
+ const stopped=r.step();assert.deepEqual(stopped.offset,[0,0]);assert.equal(stopped.yawRate,0);assert.equal(stopped.pitchRate,0);
+ assert.ok(r.step({palmPosition:[20,305,15]}).yawRate<0);
+ r.context.mode='category';r.hold('fist');assert.equal(r.input.recenter(),false);
+});
+test('a brief dropout or uncertain fingers do not change the center, but a long loss requires a new one',()=>{
+ const r=rig();r.hold();r.step({palmPosition:[-36,260,0]});
+ assert.equal(r.step({extendedFingers:[false,true,true,false,false],grabStrength:.5}).yawRate,0);
+ assert.ok(r.hold().at(-1).yawRate<0);
+ r.lost();assert.ok(r.hold().at(-1).yawRate<0);
+ r.lost();r.lost(500);assert.equal(r.hold().at(-1).yawRate,0);
+});
+test('opening after browsing calibrates at the new position only after the transition finishes',()=>{
+ const r=rig();r.hold();r.step({palmPosition:[50,250,0]});
+ r.hold('fist');r.context.mode='category';r.hold('fist');
+ r.step({palmPosition:[110,190,0]});r.hold('open');
+ r.context.mode='sphere';r.context.ready=false;r.hold();
+ r.context.ready=true;
+ assert.equal(r.step({palmPosition:[-60,190,0]}).phase,'centering');
+ const o=r.hold().at(-1);
+ assert.deepEqual(o.offset,[0,0]);assert.equal(o.yawRate,0);assert.equal(o.pitchRate,0);
 });
 test('turning a wrist without translating the palm does not rotate the collection',()=>{
  const r=rig();r.hold();const output=r.step({palmNormal:[.9,-.1,.8]});assert.equal(output.yawRate,0);assert.equal(output.pitchRate,0);

@@ -14,6 +14,13 @@
 .leap-sensitivity input{flex:1;min-width:0;height:12px;accent-color:#687d53;cursor:pointer}
 .leap-help{margin:10px 0 0;color:#777c71;font-size:10px;line-height:1.8}
 .leap-directions{display:flex;gap:12px;margin-top:8px;color:#777c71;font-size:10px}.leap-directions label{display:flex;align-items:center;gap:3px}.leap-directions input{accent-color:#687d53}
+.leap-steering:not([hidden]){display:flex;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #e7eae3;padding-top:9px;color:#526047;font-size:11px}
+.leap-axis{position:relative;width:42px;height:42px;border:1px solid #ced8c6;border-radius:50%;background:linear-gradient(#dce3d6,#dce3d6) center/1px 100% no-repeat,linear-gradient(#dce3d6,#dce3d6) center/100% 1px no-repeat,#f6f8f1}
+.leap-axis i{position:absolute;top:50%;left:50%;width:7px;height:7px;border-radius:50%;margin:-3.5px;background:#526b39}
+.leap-readout{flex:1;font-variant-numeric:tabular-nums}
+.leap-steering button{padding:5px 8px;border:1px solid #bdcbb4;border-radius:6px;background:#f6f8f1;font:inherit;color:inherit;cursor:pointer}
+.leap-steering button:hover{background:#e8efdf}
+.leap-steering button:disabled{opacity:.45;cursor:default}
 .leap-demo{margin-top:12px}
 .leap-pad{display:grid;place-items:center;height:90px;margin-bottom:8px;border:1px dashed #a9b59c;border-radius:7px;background:linear-gradient(90deg,transparent 49.5%,#dce3d6 50%,transparent 50.5%),linear-gradient(transparent 49.5%,#dce3d6 50%,transparent 50.5%),#f6f8f1;color:#7b876d;font-size:10px;touch-action:none;user-select:none;cursor:move}
 .leap-reticle{position:fixed;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);border:1px solid #89977d;border-radius:50%;pointer-events:none;z-index:1500;box-shadow:0 0 0 5px #ffffff88}
