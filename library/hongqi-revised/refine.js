@@ -2,7 +2,7 @@
 const y=document.createElement('span');y.id='current-year';y.textContent='1966';document.querySelector('#timeline').append(y);
 const names=['序曲 · 共和国长子','发轫 · 设计与研发','演进 · 红旗的谱系化','转型 · 量产国民车','未来 · 风卷红旗如画'];
 const cover=document.querySelector('#chapter-cover')||document.createElement('nav');cover.replaceChildren();cover.id='chapter-cover';cover.setAttribute('aria-label','选择红旗章节');
-const photo='assets/chapter-collage.png';
+const photo='assets/chapter-collage.webp';
 names.forEach((name,i)=>{const b=document.createElement('button');b.className='chapter-strip';b.style.setProperty('--i',i);b.setAttribute('aria-label',`第${i+1}章 ${name}`);const im=document.createElement('img');im.src=photo;im.alt='红旗轿车侧面';const label=document.createElement('span');label.textContent="";b.append(im,label);b.onclick=async()=>{if(i!==2){window.hongqiChapter(i+1);return}if(cover.dataset.entering)return;cover.dataset.entering='true';try{
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduced?0:ms));

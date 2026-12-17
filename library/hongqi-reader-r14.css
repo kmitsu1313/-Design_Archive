@@ -31,7 +31,7 @@ body.hk-reader-active{overflow:hidden!important}
 #hongqi-reader-overlay .hk-zoom::backdrop{background:#1f0c0bd9;backdrop-filter:blur(8px)}
 #hongqi-reader-overlay .hk-zoom-close{position:fixed;right:5vw;top:4vh;font-size:28px}
 #hongqi-reader-overlay .hk-zoom-pages{display:flex;align-items:flex-start;gap:16px;min-height:100%;overflow:auto}
-#hongqi-reader-overlay .hk-zoom-pages img{width:calc(50% - 8px);height:auto;flex-shrink:0;object-fit:contain}
+#hongqi-reader-overlay .hk-zoom-pages :is(img,canvas){width:calc(50% - 8px);height:auto;flex-shrink:0;object-fit:contain}
 body.hk-reader-active>header,body.hk-reader-active>.drc-navigation,body.hk-reader-active .layout-picker{visibility:hidden!important;pointer-events:none!important}
 @media(max-width:700px){
  #hongqi-reader-overlay .hk-topline{top:24px;left:5%;right:5%}
@@ -43,5 +43,5 @@ body.hk-reader-active>header,body.hk-reader-active>.drc-navigation,body.hk-reade
  #hongqi-reader-overlay .hk-prev{left:2%}#hongqi-reader-overlay .hk-next{right:2%}
  #hongqi-reader-overlay .hk-page{width:34px;height:34px;font-size:24px}
  #hongqi-reader-overlay .hk-interactive-link{right:5%;bottom:20px}
- #hongqi-reader-overlay .hk-zoom-pages img{min-width:80vw}
+ #hongqi-reader-overlay .hk-zoom-pages :is(img,canvas){min-width:80vw}
 }

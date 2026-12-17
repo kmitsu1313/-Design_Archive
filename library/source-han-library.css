@@ -1,0 +1,7 @@
+/* Subset of Source Han Sans SC Variable covering the catalogue and reader controls. */
+@font-face {
+  font-family: SourceHan;
+  src: url('assets/fonts/library-han.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}

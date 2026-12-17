@@ -71,7 +71,7 @@
     const rows=[['机构','华东师范大学设计学院<br>中国近现代设计文献研究中心'],['研究视野','以设计文献为线索，连接器物、图像与社会生活，理解中国近现代设计的历史经验。'],['文献与实践','从工业产品、广告与宣传画到造型手稿，让出版、研究与展示形成持续的对话。'],['数字阅览','以数字化整理和多模态交互，为文献建立新的阅读入口，在材料之间发现关联。']];
     return `<section class="research-center" aria-labelledby="center-title"><div class="center-introduction"><header class="center-heading"><h2 id="center-title">关于研究中心</h2><span>INTRODUCTION</span></header><dl class="center-rows">${rows.map(([label,copy])=>`<div class="intro-row" data-intro-reveal><dt>${label}</dt><dd>${copy}</dd></div>`).join('')}</dl></div><div class="spine-scene"><div class="spine-group" aria-label="轻触书脊，打开图书">${ids.map((id,i)=>{
       const b=books.find(b=>b.id===id),w=b.width*b.split;
-      return `<a href="#detail/${id}" class="spine-book" data-book-id="${id}" style="--spine-height:${heights[i]}%;--spine-ratio:${w/b.height};--lean:${tilts[i]}deg" aria-label="翻开 ${esc(b.title)}"><span class="spine-texture"><svg viewBox="0 0 ${w} ${b.height}" preserveAspectRatio="none" aria-hidden="true"><image href="../library/assets/books/book-${b.cover}.png" width="${b.width}" height="${b.height}"/></svg></span></a>`;
+      return `<a href="#detail/${id}" class="spine-book" data-book-id="${id}" style="--spine-height:${heights[i]}%;--spine-ratio:${w/b.height};--lean:${tilts[i]}deg" aria-label="翻开 ${esc(b.title)}"><span class="spine-texture"><svg viewBox="0 0 ${w} ${b.height}" preserveAspectRatio="none" aria-hidden="true"><image href="../library/assets/books/thumbs/book-${b.cover}.webp" width="${b.width}" height="${b.height}"/></svg></span></a>`;
     }).join('')}</div><p class="spine-hint"><span aria-hidden="true">＋</span>轻触书脊，翻开一本书</p></div></section>`;
   }
   function bindIntroduction() {

@@ -7,7 +7,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const materials=new Map();let paperJob=null;const loadPaper=()=>paperJob??=image(BOOK_READER_PAPER);
 function colorCanvas(color,paper=false){const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,64,128);if(paper){for(let y=0;y<128;y+=3){g.fillStyle=y%9?'#e7dfcc':'#bfb297';g.fillRect(0,y,64,.55);}}return c;}
 function image(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src;});}
-function packFor(d){let p=materials.get(d.cover);if(!p){p=Promise.all([image(BOOK_READER_COVERS[d.cover]),loadPaper()]).then(([cover,paperTexture])=>({cover,paperTexture,paper:colorCanvas('#ede6d5',true),board:colorCanvas(d.accent||d.bg||'#622821')}));materials.set(d.cover,p);}return p;}
+function packFor(d){let p=materials.get(d.cover);if(!p){p=Promise.all([image(location.protocol === 'file:' ? BOOK_READER_COVERS[d.cover] : 'assets/books/book-'+d.cover+'.webp'),loadPaper()]).then(([cover,paperTexture])=>({cover,paperTexture,paper:colorCanvas('#ede6d5',true),board:colorCanvas(d.accent||d.bg||'#622821')}));materials.set(d.cover,p);p.catch(()=>materials.delete(d.cover));}return p;}
 function geometry(d,state){
  const size=bookModelSize12(d), split=size.split;
  const o=clamp(state.open||0),ratio=size.width/size.height,x=ratio/2,y=.5;
