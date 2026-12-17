@@ -1,0 +1,20 @@
+/* Touch and safe-area refinements for the existing R14 reader. */
+#hongqi-reader-overlay [hidden]{display:none!important}
+#hongqi-reader-overlay .hk-original-model{touch-action:none;-webkit-user-select:none;user-select:none}
+#hongqi-reader-overlay button,#hongqi-reader-overlay a{touch-action:manipulation}
+@media(max-width:700px){
+ #hongqi-reader-overlay{--hk-safe-top:env(safe-area-inset-top,0px);--hk-safe-bottom:env(safe-area-inset-bottom,0px)}
+ #hongqi-reader-overlay .hk-topline{padding-top:calc(12px + var(--hk-safe-top));min-height:calc(64px + var(--hk-safe-top))}
+ #hongqi-reader-overlay [data-hk-close],#hongqi-reader-overlay .hk-zoom-close{min-width:48px;min-height:48px}
+ #hongqi-reader-overlay .hk-interactive-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+ #hongqi-reader-overlay .hk-reader-footer{padding-bottom:var(--hk-safe-bottom)}
+ #hongqi-reader-overlay .hk-chapter-links{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ #hongqi-reader-overlay .hk-chapter-links::-webkit-scrollbar{display:none}
+ #hongqi-reader-overlay .hk-chapter-links button{flex:0 0 auto;min-height:44px;white-space:nowrap}
+ #hongqi-reader-overlay .hk-prev,#hongqi-reader-overlay .hk-next,#hongqi-reader-overlay [data-hk-zoom]{min-width:48px;min-height:48px}
+ #hongqi-reader-overlay .hk-page{font-size:11px;line-height:1.6}
+ #hongqi-reader-overlay .hk-zoom-close{display:grid;place-items:center}
+}
+@media(prefers-reduced-motion:reduce){
+ #hongqi-reader-overlay *{scroll-behavior:auto!important}
+}

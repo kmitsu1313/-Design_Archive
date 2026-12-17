@@ -104,11 +104,48 @@
     sections.push(section);
   }
 
+  let swipe = null, suppressImageClick = false;
   byId('contents').onclick = () => showDirectory(0);
   byId('next').onclick = () => showDirectory(1);
   byId('prev').onclick = () => showImage(selected, page - 1);
   byId('forward').onclick = () => showImage(selected, page + 1);
-  byId('zoom').onclick = image.onclick = () => setZoom(!area.classList.contains('expanded'));
+  byId('zoom').onclick = () => setZoom(!area.classList.contains('expanded'));
+  image.onclick = () => {
+    if (suppressImageClick) { suppressImageClick = false; return; }
+    setZoom(!area.classList.contains('expanded'));
+  };
+  area.addEventListener('pointerdown', event => {
+    if (!viewer.open || page === null || area.classList.contains('expanded') || event.button !== 0) return;
+    swipe = {id:event.pointerId, x:event.clientX, y:event.clientY, dx:0, horizontal:false};
+  });
+  area.addEventListener('pointermove', event => {
+    if (!swipe || swipe.id !== event.pointerId) return;
+    const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
+    if (!swipe.horizontal && Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      swipe.horizontal = true;
+      area.setPointerCapture(event.pointerId);
+    }
+    if (swipe.horizontal) { swipe.dx = dx; event.preventDefault(); }
+  }, {passive:false});
+  const finishSwipe = event => {
+    if (!swipe || swipe.id !== event.pointerId) return;
+    if (swipe.horizontal && Math.abs(swipe.dx) > 52) {
+      const nextPage = page + (swipe.dx < 0 ? 1 : -1);
+      suppressImageClick = true;
+      if (nextPage >= selected.page && nextPage <= selected.end) showImage(selected, nextPage);
+    }
+    swipe = null;
+  };
+  area.addEventListener('pointerup', finishSwipe);
+  area.addEventListener('pointercancel', () => { swipe = null; });
+  viewer.addEventListener('keydown', event => {
+    if (page === null || area.classList.contains('expanded')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const nextPage = page + (event.key === 'ArrowRight' ? 1 : -1);
+      if (nextPage >= selected.page && nextPage <= selected.end) showImage(selected, nextPage);
+    }
+  });
   for (const dialog of [directory,viewer]) {
     dialog.querySelector('.bar button').onclick = () => dialog.close();
   }
@@ -120,5 +157,11 @@
   addEventListener('scroll', updateProgress, {passive:true});
   addEventListener('resize', updateProgress);
   updateProgress();
-  if (location.hash === '#directory') showDirectory(0);
+  requestAnimationFrame(() => {
+    const match = /^#case-(\d+)$/.exec(location.hash);
+    if (match) {
+      sections[Number(match[1])]?.scrollIntoView({block:'start'});
+      updateProgress();
+    } else if (location.hash === '#directory') showDirectory(0);
+  });
 })();

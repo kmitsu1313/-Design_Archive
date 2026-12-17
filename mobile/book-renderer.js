@@ -48,7 +48,7 @@ function fallback(canvas,book){
  host.dataset.renderFallback='true';
 }
 function draw(canvas,d){
- if(!canvas || !d || !canvas.isConnected)return;
+ if(!canvas || !d || !canvas.isConnected || canvas.dataset.readerReady==='r12')return;
  const revision=(canvas.__archiveDrawRevision||0)+1;canvas.__archiveDrawRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){fallback(canvas,d);return;}
@@ -203,5 +203,5 @@ function observe(root){
   canvases.forEach(canvas=>{visible.add(canvas);schedule(canvas);});
  }
 }
-window.ArchiveBookRenderer={draw,observe};
+window.ArchiveBookRenderer={draw,observe,modelSize:bookModelSize12};
 })();
