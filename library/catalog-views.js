@@ -44,7 +44,3 @@ $$('#app canvas[data-model8]').forEach(c=>mesh8(c,doc(c.dataset.model8)));const 
 // Book-spine sculpture: preserve the printed glyph proportions instead of stretching atlas slices.
 function face7(d,spine=false){if(!spine)return flat8(d);const [w,h]=dimensions7[d.cover];return `<svg viewBox="0 0 ${w*.1} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><image href="${asset7(d)}" width="${w}" height="${h}"/></svg>`;}
 let resizeTimer8;window.addEventListener('resize',()=>{clearTimeout(resizeTimer8);resizeTimer8=setTimeout(()=>{if(document.body.classList.contains('custom7'))render7()},200)});
-
-
-
-
