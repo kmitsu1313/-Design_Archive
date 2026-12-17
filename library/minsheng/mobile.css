@@ -1,11 +1,7 @@
-@font-face {
- font-family: KingHwa;
- src: url("assets/KingHwaOldSong.woff2") format("woff2");
- font-display: swap;
-}
+@font-face{font-family:KingHwa;src:url('../assets/fonts/story-kinghwa.woff2') format('woff2');font-weight:400;font-display:swap}
 * {box-sizing:border-box}
 :root {--red:#620a20; --paper:#faf8f2; --line:#620a2030}
-body {margin:0; color:#302823; background:var(--paper) url("assets/paper.png"); font:16px/1.8 system-ui,sans-serif}
+body {margin:0; color:#302823; background:var(--paper) url("assets/paper.webp"); font:16px/1.8 system-ui,sans-serif}
 body:has(dialog[open]) {overflow:hidden}
 button,a {font:inherit; color:var(--red); background:none; border:0; padding:0; text-decoration:none; cursor:pointer; min-height:44px; display:inline-flex; align-items:center}
 nav,.bar {display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:14px; background:var(--paper); padding:6px 5vw; border-bottom:1px solid var(--line)}

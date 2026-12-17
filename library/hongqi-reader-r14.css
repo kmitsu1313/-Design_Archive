@@ -5,7 +5,7 @@ body.hk-reader-active{overflow:hidden!important}
 #hongqi-reader-overlay .hk-topline button{padding:0}
 #hongqi-reader-overlay .hk-topline>span{display:none}
 #hongqi-reader-overlay .hk-model-stage{position:absolute;inset:0;pointer-events:none}
-#hongqi-reader-overlay .hk-original-model{pointer-events:auto;z-index:1;filter:drop-shadow(18px 24px 22px #0002)!important;touch-action:none;outline-offset:8px;overflow:visible!important}
+#hongqi-reader-overlay .hk-original-model{pointer-events:auto;z-index:1;filter:var(--detail-shadow,none)!important;touch-action:none;outline-offset:8px;overflow:visible!important}
 #hongqi-reader-overlay .hk-original-model canvas{display:block;position:absolute;left:-20%;top:-20%;width:140%;height:140%;max-width:none;max-height:none}
 #hongqi-reader-overlay .hk-original-model canvas:not([data-reader-ready="r12"]){position:static;left:auto;top:auto;width:100%;height:100%}
 #hongqi-reader-overlay .hk-reader-title{position:absolute;top:auto;bottom:72px;left:auto;right:3.1%;display:flex;align-items:center;justify-content:flex-end;z-index:3;font-size:17px}
@@ -31,7 +31,7 @@ body.hk-reader-active{overflow:hidden!important}
 #hongqi-reader-overlay .hk-zoom::backdrop{background:#1f0c0bd9;backdrop-filter:blur(8px)}
 #hongqi-reader-overlay .hk-zoom-close{position:fixed;right:5vw;top:4vh;font-size:28px}
 #hongqi-reader-overlay .hk-zoom-pages{display:flex;align-items:flex-start;gap:16px;min-height:100%;overflow:auto}
-#hongqi-reader-overlay .hk-zoom-pages img{width:calc(50% - 8px);height:auto;flex-shrink:0;object-fit:contain}
+#hongqi-reader-overlay .hk-zoom-pages :is(img,canvas){width:calc(50% - 8px);height:auto;flex-shrink:0;object-fit:contain}
 body.hk-reader-active>header,body.hk-reader-active>.drc-navigation,body.hk-reader-active .layout-picker{visibility:hidden!important;pointer-events:none!important}
 @media(max-width:700px){
  #hongqi-reader-overlay .hk-topline{top:24px;left:5%;right:5%}
@@ -43,5 +43,5 @@ body.hk-reader-active>header,body.hk-reader-active>.drc-navigation,body.hk-reade
  #hongqi-reader-overlay .hk-prev{left:2%}#hongqi-reader-overlay .hk-next{right:2%}
  #hongqi-reader-overlay .hk-page{width:34px;height:34px;font-size:24px}
  #hongqi-reader-overlay .hk-interactive-link{right:5%;bottom:20px}
- #hongqi-reader-overlay .hk-zoom-pages img{min-width:80vw}
+ #hongqi-reader-overlay .hk-zoom-pages :is(img,canvas){min-width:80vw}
 }
