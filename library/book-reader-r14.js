@@ -44,7 +44,26 @@ function pageImage(page) {
  images.set(page.id,job);
  return job;
 }
-function animate(ms,update,easing='smooth'){return new Promise(resolve=>{let start;async function tick(now){if(!active){resolve();return;}start??=now;const t=Math.min(1,(now-start)/(reduced()?1:ms)),e=easing==='page'?t*t*t*(10+t*(-15+6*t)):t*t*(3-2*t);await update(e);if(t<1)requestAnimationFrame(tick);else resolve();}requestAnimationFrame(tick);});}
+function animate(ms, update, easing='smooth') {
+ const session = active;
+ return new Promise((resolve,reject) => {
+  let start;
+  async function tick(now) {
+   if (active !== session) return resolve();
+   start ??= now;
+   const t = Math.min(1,(now-start)/(reduced()?1:ms));
+   const progress = easing==='page' ? t*t*t*(10+t*(-15+6*t)) : t*t*(3-2*t);
+   try {
+    await update(progress);
+    if (t < 1) requestAnimationFrame(tick);
+    else resolve();
+   } catch (error) {
+    reject(error);
+   }
+  }
+  requestAnimationFrame(tick);
+ });
+}
 function formatPage(page){if(page.group==='minsheng-directory')return page.title;return page.kind==='note'?page.title:page.group==='drawings'?'设计图 '+page.originalPage:'原书 '+String(page.originalPage).padStart(3,'0');}
 async function mount(model){if(active)return;const config=books[current.split('?')[0].split('/')[1]];if(!config)return;const canvas=model.querySelector('canvas'),rect=model.getBoundingClientRect(),book=doc(config.id);const holder=model.parentNode,next=model.nextSibling,originalStyle=model.getAttribute('style'),angle=Number(canvas.dataset.angle||'-.43'),tilt=Number(canvas.dataset.tilt||'.06');
 const legacyPointers={};try{canvas.onpointercancel?.();}catch{}for(const key of ['onpointerdown','onpointermove','onpointerup','onpointercancel']){legacyPointers[key]=canvas[key];canvas[key]=null;}
@@ -56,8 +75,8 @@ if (mobile()) {
 }
 overlay.querySelector('.hk-topline span').textContent=config.code+' / DESIGN LITERATURE';const interactive=overlay.querySelector('.hk-interactive-link');interactive.href=config.target;interactive.textContent='进入'+(config.id==='minsheng'?'民生设计':config.title)+'交互阅读 ↗';if(config.id==='wendao'){let leaving=false;interactive.onclick=async event=>{event.preventDefault();if(leaving)return;leaving=true;if(!reduced()&&document.body.animate){leavingFade=document.body.animate([{opacity:1},{opacity:0}],{duration:320,easing:'ease-in-out',fill:'forwards'});await leavingFade.finished.catch(()=>{});}location.href=config.target;};}document.body.append(overlay);const stage=overlay.querySelector('.hk-model-stage');stage.append(model);model.classList.add('hk-original-model');Object.assign(model.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',margin:0,aspectRatio:'auto'});const scroll=window.scrollY;document.body.classList.add('hk-reader-active');
 const canvasOriginalStyle=canvas.getAttribute('style');
-active={legacyPointers,canvasOriginalStyle,config,overlay,model,canvas,book,holder,next,originalStyle,angle,tilt,scroll,open:0,state:'preparing',spread:0,busy:true,turn:null,left:null,right:null,focusHeight:readingHeight(book),ratio:rect.width/rect.height};const session=active;canvas._bookSession=session;
-overlay.querySelector('[data-hk-close]').onclick=unmount;overlay.querySelector('.hk-prev').onclick=()=>move(-1);overlay.querySelector('.hk-next').onclick=()=>move(1);overlay.querySelector('[data-hk-fold]').onclick=closeBook;overlay.querySelector('[data-hk-zoom]').onclick=zoom;overlay.querySelector('.hk-zoom-close').onclick=()=>overlay.querySelector('.hk-zoom').close();
+active={origin:rect,legacyPointers,canvasOriginalStyle,config,overlay,model,canvas,book,holder,next,originalStyle,angle,tilt,scroll,open:0,state:'preparing',spread:0,busy:true,turn:null,left:null,right:null,focusHeight:readingHeight(book),ratio:rect.width/rect.height};const session=active;canvas._bookSession=session;
+overlay.querySelector('[data-hk-close]').onclick=returnToDetail;overlay.querySelector('.hk-prev').onclick=()=>move(-1);overlay.querySelector('.hk-next').onclick=()=>move(1);overlay.querySelector('[data-hk-fold]').onclick=closeBook;overlay.querySelector('[data-hk-zoom]').onclick=zoom;overlay.querySelector('.hk-zoom-close').onclick=()=>overlay.querySelector('.hk-zoom').close();
 try{await prepare(config.id);if(!active||active.overlay!==overlay)return;const [left,right]=await Promise.all(data().pages.slice(0,2).map(pageImage));if(!active||active.overlay!==overlay)return;Object.assign(active,{left,right,spreads:data().pages.length/2});for(const chapter of data().chapters){const button=document.createElement('button');button.textContent=chapter.title+'　'+chapter.range.replace('原书 ','');button.onclick=()=>goTo(chapter.spread);button.dataset.chapter=chapter.id;overlay.querySelector('.hk-chapter-links').append(button);}
 if(config.id==='minsheng'){const catalog=document.createElement('button');catalog.textContent='全书目录';catalog.onclick=()=>{location.href=(mobile()?'minsheng/mobile.html':'minsheng/index.html')+'#directory';};overlay.querySelector('.hk-chapter-links').append(catalog);}active.footerHeight=footerHeight(active);active.focusHeight=readingHeight(book,active.footerHeight);await window.warmBookReaderR12?.(canvas,book,active,{width:Math.max(rect.width,active.focusHeight*active.ratio*2),height:Math.max(rect.height,active.focusHeight)});if(active!==session)return;await draw();if(active!==session)return;active.state='approaching';const h=active.focusHeight,w=h*active.ratio,target={left:(innerWidth-w)/2,top:readingTop(h,active.footerHeight),width:w,height:h};await animate(1150,t=>{const a=session;if(active!==a)return;for(const name of ['left','top','width','height'])model.style[name]=(rect[name]+(target[name]-rect[name])*t)+'px';canvas.dataset.angle=String(angle*(1-t));canvas.dataset.tilt=String(tilt+(-.12-tilt)*t);return draw();});if(active!==session)return;active.state='focused';active.busy=false;overlay.querySelector('.hk-reader-hint').textContent='再次点击书本，翻开阅读';model.focus({preventScroll:true});preload(0);
 }catch(error){if(active===session){session.busy=false;overlay.querySelector('.hk-reader-hint').textContent='内页未能载入，请返回后重试';}console.error(error);}}
@@ -116,6 +135,69 @@ async function zoom() {
  dialog.showModal();
 }
 
+async function returnToDetail() {
+ if (!active || active.state === 'returning') return;
+ if (reduced()) return unmount();
+
+ // Invalidate pending page loads and animation callbacks without releasing the WebGL surface.
+ const session = {...active, state:'returning', busy:true};
+ active = session;
+ pointer = null;
+ const {model, canvas, overlay, origin} = session;
+ canvas._bookSession = session;
+ // Keep the overlay as a click shield until the detail model is restored.
+ for (const control of overlay.children) {
+  control.inert = true;
+  if (!control.matches('.hk-model-stage') && !control.hidden) {
+   control.animate([{opacity:getComputedStyle(control).opacity},{opacity:0}],
+                   {duration:180,fill:'forwards'});
+  }
+ }
+ try {
+  if (canvas.dataset.readerReady === 'r12') {
+   const start = model.getBoundingClientRect();
+   const angle = Number(canvas.dataset.angle);
+   const tilt = Number(canvas.dataset.tilt);
+   const open = session.open;
+   const turn = session.turn;
+   const progress = turn?.progress;
+   const duration = open > 0 ? 760 : 480;
+   await animate(duration, t => {
+    // Settle a partially turned leaf before folding the cover, without fetching page one.
+    if (turn && session.turn) {
+     const end = progress < .5 ? 0 : 1;
+     turn.progress = progress + (end-progress)*Math.min(1,t/.18);
+     if (t >= .18) {
+      if (end === 0) session.right = turn.front;
+      else session.left = turn.back;
+      session.turn = null;
+     }
+    }
+    const offset = turn ? .18 : 0;
+    const fold = Math.max(0,Math.min(1,(t-offset)/(.72-offset)));
+    session.open = open * (1-fold);
+    const travel = open > 0 ? Math.max(0,(t-.28)/.72) : t;
+    const height = start.height + (origin.height-start.height)*travel;
+    const width = (start.width/(1+open)*(1-travel) + origin.width*travel)*(1+session.open);
+    const center = start.left+start.width/2;
+    model.style.width = width+'px';
+    model.style.height = height+'px';
+    model.style.left = (center+(origin.left+origin.width/2-center)*travel-width/2)+'px';
+    model.style.top = (start.top+(origin.top-start.top)*travel)+'px';
+    canvas.dataset.angle = String(angle+(session.angle-angle)*travel);
+    canvas.dataset.tilt = String(tilt+(session.tilt-tilt)*travel);
+    const tint = Math.min(1,(1-t)/.45)*100;
+    overlay.style.backgroundColor = 'color-mix(in srgb, var(--hk-bg) '+tint+'%, transparent)';
+    return draw();
+   });
+  } else {
+   await overlay.animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'}).finished;
+  }
+ } finally {
+  if (active === session) unmount();
+ }
+}
+
 function unmount(){const a=active;if(!a)return;active=null;pointer=null;delete a.canvas._bookSession;delete a.canvas.dataset.readerReady;Object.assign(a.canvas,a.legacyPointers);const dialog=a.overlay.querySelector('.hk-zoom');if(dialog.open)dialog.close();a.model.classList.remove('hk-original-model');if(a.canvasOriginalStyle===null)a.canvas.removeAttribute('style');else a.canvas.setAttribute('style',a.canvasOriginalStyle);if(a.originalStyle===null)a.model.removeAttribute('style');else a.model.setAttribute('style',a.originalStyle);a.canvas.dataset.angle=String(a.angle);a.canvas.dataset.tilt=String(a.tilt);if(a.next?.parentNode===a.holder)a.holder.insertBefore(a.model,a.next);else a.holder.append(a.model);a.overlay.remove();document.body.classList.remove('hk-reader-active');window.disposeBookReaderR10?.(a.canvas);mesh8(a.canvas,a.book);a.model.focus({preventScroll:true});}
 const before=bind7;bind7=function(){before();const id=current.split('?')[0].split('/')[1];if(!current.startsWith('detail/')||!books[id])return;const model=$('#app .detail-object7 .model8');if(!model)return;model.setAttribute('role','button');model.setAttribute('tabindex','0');model.setAttribute('aria-label','靠近并翻开'+books[id].title+'书籍');model.style.cursor='pointer';model.addEventListener('pointerenter',()=>prepare(id).catch(()=>{}));model.addEventListener('focus',()=>prepare(id).catch(()=>{}));model.addEventListener('click',()=>{if(active){if(active.state==='focused')openBook();}else mount(model);});model.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(active)openBook();else mount(model);}});};
 let pointer=null;
@@ -124,7 +206,7 @@ document.addEventListener('pointermove',event=>{const g=pointer;if(!g||active!==
 function updateDrag(g){const a=g.a;if(!a.turn)return;const amount=Math.max(0,Math.min(1,(g.x-g.latest)*g.direction/Math.max(1,a.model.getBoundingClientRect().width*.65)));g.amount=amount;a.turn.progress=g.direction===1?amount:1-amount;draw();}
 async function releasePointer(event,cancel=false){const g=pointer;if(!g)return;try{if(g.a.model.hasPointerCapture(event.pointerId))g.a.model.releasePointerCapture(event.pointerId);}catch{}if(g.focused){if(Math.hypot(event.clientX-g.x,event.clientY-g.y)>=7)g.moved=true;pointer=null;if(!g.moved&&!cancel)await openBook();return;}if(g.ready)await g.ready;if(pointer!==g||active!==g.a)return;pointer=null;const a=g.a;if(!g.moved){if(!cancel)move(g.direction);return;}if(g.invalid)return;if(!a.turn){a.busy=false;return;}const commit=!cancel&&(g.amount||0)>.18,from=a.turn.progress,to=commit?(g.direction===1?1:0):(g.direction===1?0:1);await animate(500,t=>{if(active!==a)return;a.turn.progress=from+(to-from)*t;return draw();},'page');if(active!==a)return;Object.assign(a,{left:commit?g.left:g.oldLeft,right:commit?g.right:g.oldRight,turn:null,spread:commit?g.target:a.spread});await draw();a.busy=false;updateInfo();preload(a.spread);}
 document.addEventListener('pointerup',event=>releasePointer(event));document.addEventListener('pointercancel',event=>releasePointer(event,true));
-document.addEventListener('keydown',event=>{if(!active||event.target.closest('dialog')||event.ctrlKey||event.metaKey)return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();if(active.state==='reading')closeBook();else if(!active.busy)unmount();}else if(active.state==='reading'&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();move(event.key==='ArrowRight'?1:-1);}},{capture:true});
+document.addEventListener('keydown',event=>{if(!active||event.target.closest('dialog')||event.ctrlKey||event.metaKey)return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();returnToDetail();}else if(active.state==='reading'&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();move(event.key==='ArrowRight'?1:-1);}},{capture:true});
 window.ArchiveBookReader={
  mount(model){
   if(active){
