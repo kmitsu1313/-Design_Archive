@@ -11,7 +11,8 @@ const option = (name, fallback) => {
   return index >= 0 && args[index + 1] && !args[index + 1].startsWith('--') ? args[index + 1] : fallback;
 };
 const port = Number(option('port', process.env.PORT || 7100));
-const host = option('host', '0.0.0.0');
+// For phone testing on a trusted LAN: npm run dev -- --host 0.0.0.0
+const host = option('host', '127.0.0.1');
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -28,6 +29,10 @@ const server = http.createServer((request, response) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
   catch { response.writeHead(400).end('Bad request'); return; }
+  if (pathname.split(/[\\/]/).some(part => part.startsWith('.'))) {
+    response.writeHead(404).end('Not found');
+    return;
+  }
   let file = path.resolve(root, `.${pathname}`);
   if (file !== root && !file.startsWith(root + path.sep)) {
     response.writeHead(403).end('Forbidden');
@@ -52,5 +57,5 @@ const server = http.createServer((request, response) => {
     });
   });
 });
-server.listen(port, host, () => console.log(`Design Archive: http://localhost:${port}/`));
+server.listen(port, host, () => console.log(`Design Archive: http://${host}:${port}/`));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => process.exit(0)));

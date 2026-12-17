@@ -2,6 +2,9 @@
 #hongqi-reader-overlay [hidden]{display:none!important}
 #hongqi-reader-overlay .hk-original-model{touch-action:none;-webkit-user-select:none;user-select:none}
 #hongqi-reader-overlay button,#hongqi-reader-overlay a{touch-action:manipulation}
+#hongqi-reader-overlay .hk-topline {align-items:center}
+#hongqi-reader-overlay .hk-topline .hk-reader-title {position:static; font-size:14px}
+#hongqi-reader-overlay .hk-topline [data-hk-zoom] {min-height:48px}
 @media(max-width:700px){
  #hongqi-reader-overlay{--hk-safe-top:env(safe-area-inset-top,0px);--hk-safe-bottom:env(safe-area-inset-bottom,0px)}
  #hongqi-reader-overlay .hk-topline{padding-top:calc(12px + var(--hk-safe-top));min-height:calc(64px + var(--hk-safe-top))}

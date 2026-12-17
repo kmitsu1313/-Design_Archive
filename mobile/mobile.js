@@ -336,7 +336,7 @@
   function bindDetailModel(b) {
     const stage=main.querySelector('.detail-stage');if(!stage)return;
     const model=stage.querySelector('.rendered-volume');let canvas;
-    const canRead=['hongqi','minsheng'].includes(b.id);
+    const canRead=['hongqi','wendao','minsheng'].includes(b.id);
     let angle=.12,tilt=.025,start=null,suppressClick=false,frame=0;
     const paint=()=>{frame=0;canvas=model.querySelector('canvas');if(!canvas)return;canvas.dataset.angle=String(angle);canvas.dataset.tilt=String(tilt);window.ArchiveBookRenderer.draw(canvas,b);};
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(paint);};
