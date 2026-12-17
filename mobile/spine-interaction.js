@@ -73,7 +73,7 @@
     };
     state.ready=event=>{
       if(opening!==state||event.detail?.id!==book.id||state.phase!=='navigating')return;
-      state.target=document.querySelector('.detail-entry-cover canvas');
+      state.target=document.querySelector('.detail-stage .rendered-volume canvas');
       if(!state.target){finish();return;}
       state.target.dataset.angle='.12';state.target.dataset.tilt='.025';
       window.ArchiveBookRenderer.draw(state.target,book);

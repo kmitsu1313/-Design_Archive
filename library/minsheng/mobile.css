@@ -1,7 +1,7 @@
 @font-face {
-  font-family: KingHwa;
-  src: url("assets/KingHwaOldSong.woff2") format("woff2");
-  font-display: swap;
+ font-family: KingHwa;
+ src: url("assets/KingHwaOldSong.woff2") format("woff2");
+ font-display: swap;
 }
 * {box-sizing:border-box}
 :root {--red:#620a20; --paper:#faf8f2; --line:#620a2030}
@@ -15,13 +15,13 @@ main {width:min(88%,580px); margin:auto; padding-bottom:calc(48px + env(safe-are
 header {padding:32px 0 20px; color:var(--red)}
 header p {margin:0; font-size:14px; letter-spacing:.08em}
 h1,h2 {font:normal 52px/1.16 KingHwa,serif; color:var(--red); margin:20px 0}
-h2 {font-size:30px; margin:8px 0 14px}
+h2 {font-size:30px; margin:8px 0 14px; overflow-wrap:anywhere}
 article {border-top:1px solid var(--line); padding:24px 0 40px; scroll-margin-top:calc(56px + env(safe-area-inset-top))}
 article p {line-height:1.95; margin:12px 0}
 figure {margin:0 0 24px}
 figure button {display:block; width:100%}
 figure img {display:block; width:100%; height:clamp(210px,34svh,370px); object-fit:contain}
-figcaption {display:flex; justify-content:space-between; margin-top:12px; font-size:13px; color:var(--red)}
+figcaption {display:flex; justify-content:space-between; gap:12px; margin-top:12px; font-size:13px; color:var(--red)}
 .source,#next {border-bottom:1px solid var(--red); font-size:15px}
 dialog {border:0; padding:0; width:min(100%,660px); max-width:100%; max-height:100dvh; background:var(--paper); color:inherit; overscroll-behavior:contain}
 dialog::backdrop {background:#211713aa}
@@ -35,14 +35,21 @@ details p {font-size:14px}
 details a,details div {display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; font-size:15px; border-top:1px solid var(--line)}
 #viewer[open] {height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto}
 #viewer .bar:last-child {padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#viewer .bar:last-child button {min-width:64px; justify-content:center}
 button:disabled {opacity:.35}
-#image-area {overflow:auto; display:grid; align-items:center}
-#large {width:100%; max-height:100%; object-fit:contain}
-#image-area.expanded {display:block}
+#image-area {overflow:auto; display:grid; align-items:center; touch-action:pan-y pinch-zoom}
+#large {width:100%; max-height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none}
+#image-area.expanded {display:block; touch-action:pan-x pan-y pinch-zoom}
 .expanded #large {width:210%; max-height:none}
+@media(max-width:359px) {
+ nav,.bar {padding-inline:16px; gap:8px; font-size:12px}
+ h1 {font-size:44px}
+ h2 {font-size:27px}
+ #viewer .bar:last-child button {min-width:58px}
+}
 @media(prefers-reduced-motion:no-preference) {
-  @supports (animation-timeline:view()) {
-    figure img {animation:rise linear both; animation-timeline:view(); animation-range:entry 0% entry 80%}
-    @keyframes rise {from {opacity:.35; transform:translateY(24px)} to {opacity:1; transform:none}}
-  }
+ @supports (animation-timeline:view()) {
+ figure img {animation:rise linear both; animation-timeline:view(); animation-range:entry 0% entry 80%}
+ @keyframes rise {from {opacity:.35; transform:translateY(24px)} to {opacity:1; transform:none}}
+ }
 }

@@ -14,14 +14,17 @@
     chevron:'<path d="m9 5 7 7-7 7"/>',
     back:'<path d="m15 5-7 7 7 7"/>',
     plus:'<path d="M12 4v16M4 12h16"/>',
-    check:'<path d="m5 12 5 5L20 7"/>'
+    check:'<path d="m5 12 5 5L20 7"/>',
+    timeline:'<circle cx="5" cy="12" r="2"/><path d="M5 3v6m0 6v6M10 12h10"/>',
+    grid:'<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/>',
+    list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/>'
   };
   const svg = (name, cls='') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const number = i => String(i).padStart(2,'0');
   let saved = [];
   try { const data = JSON.parse(localStorage.getItem(storageKey) || '[]'); if(Array.isArray(data)) saved = [...new Set(data.filter(id => books.some(b => b.id === id)))]; } catch {}
-  let selected = 0, query = '', category = '全部', sort = 'collection';
+  let selected = 0, query = '', category = '全部', sort = 'collection', libraryView = 'grid', timelineIndex = 0;
   let route = '', returnRoute = 'home', scrollPositions = new Map(), shelfListener, shelfResize, introObserver;
   let toastTimer, shelfCleanup;
   let spineEntry='';
@@ -224,18 +227,92 @@
     return list;
   }
   function library() {
+    const views=[['timeline','timeline','时间序列'],['grid','grid','图像书库'],['list','list','书目列表']];
     return `<div class="page-heading"><p class="eyebrow">THE COLLECTION</p><div class="heading-line"><h1>书库</h1><span class="tiny">${number(books.length)} VOLUMES</span></div></div>
       <form class="search-form" role="search">${svg('search')}<input type="search" name="q" value="${esc(query)}" placeholder="书名、作者、年份" aria-label="检索书名、作者、年份" autocomplete="off"><button type="button" data-action="clear" aria-label="清除搜索" ${!query?'hidden':''}>清除</button></form>
       <div class="filter-scroll" role="group" aria-label="文献主题">${categories.map(c=>`<button class="chip" data-category="${c}" aria-pressed="${category===c}">${c}</button>`).join('')}</div>
+      <div class="library-view-switch" role="group" aria-label="书库排列方式">${views.map(([id,icon,label])=>`<button data-view="${id}" aria-pressed="${libraryView===id}">${svg(icon)}<span>${label}</span></button>`).join('')}</div>
       <div class="catalog-toolbar"><p id="result-count" role="status"></p><label class="sort"><select aria-label="图书排序"><option value="collection" ${sort==='collection'?'selected':''}>馆藏顺序</option><option value="newest" ${sort==='newest'?'selected':''}>出版时间 · 近到远</option><option value="oldest" ${sort==='oldest'?'selected':''}>出版时间 · 远到近</option></select></label></div>
       <div id="catalog-results"></div>${footer()}`;
   }
+  function moveTimeline(step) {
+    const list=filteredBooks().slice().sort((a,b)=>(parseInt(a.year)||9999)-(parseInt(b.year)||9999));
+    if(!list.length)return;
+    scrollTimelineTo(Math.max(0,Math.min(list.length-1,timelineIndex+step)));
+    main.querySelector('.timeline-stage')?.focus({preventScroll:true});
+  }
+  function setTimelineActive(index) {
+    const stage=main.querySelector('.timeline-stage');if(!stage)return;
+    const items=[...stage.querySelectorAll('[data-timeline-index]')];if(!items.length)return;
+    timelineIndex=Math.max(0,Math.min(items.length-1,index));
+    const id=items[timelineIndex].dataset.timelineBook,b=books.find(book=>book.id===id);if(!b)return;
+    items.forEach((item,i)=>{item.classList.toggle('is-active',i===timelineIndex);if(i===timelineIndex)item.setAttribute('aria-current','true');else item.removeAttribute('aria-current');});
+    const years=[...main.querySelectorAll('[data-timeline-year]')];
+    years.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.timelineYear===String(b.year))));
+    const activeYear=years.find(button=>button.dataset.timelineYear===String(b.year)),yearRail=main.querySelector('.timeline-years');
+    if(activeYear&&yearRail)yearRail.scrollTo({left:activeYear.offsetLeft+activeYear.offsetWidth/2-yearRail.clientWidth/2,behavior:reduced?'instant':'smooth'});
+    const caption=main.querySelector('.timeline-caption');
+    caption.querySelector('.eyebrow').textContent=`${number(timelineIndex+1)} / ${number(items.length)} · ${b.year}`;
+    caption.querySelector('h2').textContent=b.title;
+    caption.querySelector('.timeline-meta').textContent=`${b.author} · ${b.publisher}`;
+    const link=caption.querySelector('.text-link');link.href=`#detail/${b.id}`;link.setAttribute('aria-label',`查看 ${b.title} 详情`);
+    main.querySelector('[data-action="timeline-prev"]').disabled=timelineIndex===0;
+    main.querySelector('[data-action="timeline-next"]').disabled=timelineIndex===items.length-1;
+    stage.dataset.activeBook=b.id;
+  }
+  function scrollTimelineTo(index,behavior=reduced?'instant':'smooth') {
+    const stage=main.querySelector('.timeline-stage');if(!stage)return;
+    const items=[...stage.querySelectorAll('[data-timeline-index]')];if(!items.length)return;
+    const next=Math.max(0,Math.min(items.length-1,index)),item=items[next];
+    setTimelineActive(next);
+    stage.scrollTo({left:item.offsetLeft+item.offsetWidth/2-stage.clientWidth/2,behavior});
+  }
+  function selectTimelineYear(value) {
+    const list=filteredBooks().slice().sort((a,b)=>(parseInt(a.year)||9999)-(parseInt(b.year)||9999));
+    const index=list.findIndex(book=>String(book.year)===String(value));
+    if(index>=0)scrollTimelineTo(index);
+  }
+  function timelineMarkup(list) {
+    list=list.slice().sort((a,b)=>(parseInt(a.year)||9999)-(parseInt(b.year)||9999));
+    timelineIndex=Math.max(0,Math.min(list.length-1,timelineIndex));
+    const b=list[timelineIndex],years=[...new Set(list.map(book=>book.year))];
+    return `<section class="timeline-browser" aria-label="按出版时间浏览"><div class="timeline-years" role="group" aria-label="选择出版年份">${years.map(year=>`<button data-timeline-year="${esc(year)}" aria-pressed="${year===b.year}"><span>${esc(year)}</span></button>`).join('')}</div><div class="timeline-stage" tabindex="0" role="group" aria-label="馆藏时间轴，左右滑动浏览多本图书，也可使用方向键切换" data-active-book="${b.id}"><span class="timeline-rule" aria-hidden="true"></span><div class="timeline-track">${list.map((book,index)=>`<a class="timeline-item${index===timelineIndex?' is-active':''}" href="#detail/${book.id}" data-timeline-book="${book.id}" data-timeline-index="${index}" ${index===timelineIndex?'aria-current="true"':''} aria-label="查看 ${esc(book.title)}，${esc(book.year)}"><span class="timeline-book">${volume(book)}</span></a>`).join('')}</div></div><div class="timeline-caption" aria-live="polite"><p class="eyebrow">${number(timelineIndex+1)} / ${number(list.length)} · ${esc(b.year)}</p><h2>${esc(b.title)}</h2><p class="timeline-meta">${esc(b.author)} · ${esc(b.publisher)}</p><a class="text-link" href="#detail/${b.id}" aria-label="查看 ${esc(b.title)} 详情">查看图书详情 ${svg('chevron')}</a></div><div class="timeline-controls"><button data-action="timeline-prev" ${timelineIndex===0?'disabled':''}>${svg('back')}上一本</button><span>横向滑动书列</span><button data-action="timeline-next" ${timelineIndex===list.length-1?'disabled':''}>下一本${svg('chevron')}</button></div></section>`;
+  }
+  function bindTimeline() {
+    const stage=main.querySelector('.timeline-stage');if(!stage)return;
+    const items=[...stage.querySelectorAll('[data-timeline-index]')];
+    let frame=0,resizeFrame=0;
+    const nearest=()=>{
+      const center=stage.getBoundingClientRect().left+stage.clientWidth/2;
+      let best=0,distance=Infinity;
+      items.forEach((item,index)=>{const rect=item.getBoundingClientRect(),next=Math.abs(rect.left+rect.width/2-center);if(next<distance){best=index;distance=next;}});
+      return best;
+    };
+    stage.addEventListener('scroll',()=>{
+      if(frame)return;
+      frame=requestAnimationFrame(()=>{frame=0;const index=nearest();if(index!==timelineIndex)setTimelineActive(index);});
+    },{passive:true});
+    stage.addEventListener('keydown',event=>{
+      if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();moveTimeline(event.key==='ArrowRight'?1:-1);}
+      if(event.key==='Home'){event.preventDefault();scrollTimelineTo(0);}
+      if(event.key==='End'){event.preventDefault();scrollTimelineTo(items.length-1);}
+    });
+    const resize=new ResizeObserver(()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>scrollTimelineTo(timelineIndex,'instant'));});
+    resize.observe(stage);
+    requestAnimationFrame(()=>scrollTimelineTo(timelineIndex,'instant'));
+    return ()=>{cancelAnimationFrame(frame);cancelAnimationFrame(resizeFrame);resize.disconnect();};
+  }
   function updateResults() {
-    const list=filteredBooks();
+    const list=filteredBooks(),results=document.querySelector('#catalog-results');
+    results._timelineCleanup?.();results._timelineCleanup=null;
     document.querySelector('#result-count').textContent=`${list.length} 本${query?' · 检索结果':''}`;
-    document.querySelector('#catalog-results').innerHTML=list.length?`<div class="book-grid catalog-grid">${list.map(card).join('')}</div>`:`<div class="empty">${svg('search')}<h2>没有找到相关图书。</h2><p>试试其他书名、作者或年份，<br>也可以浏览全部馆藏。</p><button class="button outline" data-action="reset-filters">重置检索</button></div>`;
+    document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===libraryView)));
+    if(!list.length)results.innerHTML=`<div class="empty">${svg('search')}<h2>没有找到相关图书。</h2><p>试试其他书名、作者或年份，<br>也可以浏览全部馆藏。</p><button class="button outline" data-action="reset-filters">重置检索</button></div>`;
+    else if(libraryView==='timeline')results.innerHTML=timelineMarkup(list);
+    else if(libraryView==='list')results.innerHTML=`<ol class="catalog-list">${list.map(b=>`<li><a href="#detail/${b.id}"><span class="catalog-number">${number(books.indexOf(b)+1)}</span><span class="catalog-list-copy"><span class="catalog-list-year">${esc(b.year)}</span><h2>${esc(b.title)}</h2><span>${esc(b.author)} · ${esc(b.publisher)}</span></span>${svg('chevron')}</a></li>`).join('')}</ol>`;
+    else results.innerHTML=`<div class="book-grid catalog-grid">${list.map(card).join('')}</div>`;
     document.querySelector('[data-action="clear"]').hidden=!query;
-    window.ArchiveBookRenderer.observe(main);
+    window.ArchiveBookRenderer.observe(main);results._timelineCleanup=bindTimeline();
   }
   function detail(b,fromSpine=false) {
     const d=b.details, meta=d.meta||{};
@@ -249,12 +326,52 @@
     };
     const story = stories[b.id];
     const isSaved=saved.includes(b.id);
-    return `<div style="--book-paper:${b.bg};--book-ink:${b.ink}"><div class="detail-top" style="color:var(--book-ink)"><a class="back-link" href="#${returnRoute}">${svg('back')}返回${returnRoute==='desk'?'阅览台':returnRoute==='library'?'书库':'书架'}</a><span class="eyebrow" style="color:inherit;opacity:.8">${number(books.indexOf(b)+1)} / DESIGN LITERATURE</span></div>${fromSpine?'':`<div class="detail-stage">${volume(b)}</div>`}</div>
-      <div class="detail-title ${fromSpine?'spine-intro':''}">${fromSpine?`<div class="detail-entry-cover" style="--entry-ratio:${b.width*(1-b.split)/b.height+.12}">${volume(b)}</div>`:''}<div class="detail-entry-copy"><p class="eyebrow">${esc(theme(b))} / DESIGN ARCHIVE</p><h1>${esc(b.title)}</h1><p class="author">${esc(meta['作者']||b.author)}</p><p class="subtitle">${esc(b.subtitle)}</p></div><div class="detail-actions">${story ? `<a class="button" href="${story[0]}">${story[1]}</a>` : ''}<button class="button ${isSaved?'outline':''}" data-action="save" data-id="${b.id}" aria-pressed="${isSaved}">${svg(isSaved?'check':'plus')}<span>${isSaved?'已加入阅览台':'加入阅览台'}</span></button><a class="button outline" href="#desk">查看阅览台</a></div></div>
+    return `<div style="--book-paper:${b.bg};--book-ink:${b.ink}"><div class="detail-top" style="color:var(--book-ink)"><a class="back-link" href="#${returnRoute}">${svg('back')}返回${returnRoute==='desk'?'阅览台':returnRoute==='library'?'书库':'书架'}</a><span class="eyebrow" style="color:inherit;opacity:.8">${number(books.indexOf(b)+1)} / DESIGN LITERATURE</span></div><div class="detail-stage">${volume(b)}</div></div>
+      <div class="detail-title"><div class="detail-entry-copy"><p class="eyebrow">${esc(theme(b))} / DESIGN ARCHIVE</p><h1>${esc(b.title)}</h1><p class="author">${esc(meta['作者']||b.author)}</p><p class="subtitle">${esc(b.subtitle)}</p></div><div class="detail-actions">${story ? `<a class="button" href="${story[0]}">${story[1]}</a>` : ''}<button class="button ${isSaved?'outline':''}" data-action="save" data-id="${b.id}" aria-pressed="${isSaved}">${svg(isSaved?'check':'plus')}<span>${isSaved?'已加入阅览台':'加入阅览台'}</span></button><a class="button outline" href="#desk">查看阅览台</a></div></div>
       <dl class="meta">${metaRows.map(([label,value])=>`<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
       <section class="detail-section"><h2><span class="eyebrow">INTRODUCTION</span>内容简介</h2><div class="prose prose-preview" id="book-intro">${paragraphs(intro)}</div><button class="expand" data-action="expand-intro" aria-expanded="false" aria-controls="book-intro"><span>展开全文</span><span aria-hidden="true">＋</span></button></section>
       <section class="detail-section">${d.bio?.length?`<details><summary>作者介绍</summary><div class="prose">${paragraphs(d.bio)}</div></details>`:''}${d.contents?.length?`<details><summary>目录 <span class="tiny">${d.contents.length} 项</span></summary><div class="prose contents">${paragraphs(d.contents)}</div></details>`:''}${d.excerpts?.length?`<details><summary>原文摘录</summary><div class="prose">${d.excerpts.map(p=>`<blockquote class="quote">${esc(p)}</blockquote>`).join('')}</div></details>`:''}${d.reviews?.length?`<details><summary>书本简评与书评</summary><div class="prose">${d.reviews.map(p=>`<blockquote class="quote">${esc(p)}</blockquote>`).join('')}</div></details>`:''}</section>
       <section class="section"><div class="section-head"><h2>关联阅读</h2><a href="#library" class="text-link">全部图书 ${svg('chevron')}</a></div><div class="book-grid">${books.filter(x=>x.id!==b.id).sort((x,y)=>(theme(y)===theme(b))-(theme(x)===theme(b))).slice(0,2).map(card).join('')}</div></section>${footer()}`;
+  }
+  function bindDetailModel(b) {
+    const stage=main.querySelector('.detail-stage');if(!stage)return;
+    const model=stage.querySelector('.rendered-volume');let canvas;
+    const canRead=['hongqi','wendao','minsheng'].includes(b.id);
+    let angle=.12,tilt=.025,start=null,suppressClick=false,frame=0;
+    const paint=()=>{frame=0;canvas=model.querySelector('canvas');if(!canvas)return;canvas.dataset.angle=String(angle);canvas.dataset.tilt=String(tilt);window.ArchiveBookRenderer.draw(canvas,b);};
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(paint);};
+    stage.tabIndex=0;stage.setAttribute('role',canRead?'button':'group');
+    stage.setAttribute('aria-label',`${b.title}立体模型，可拖动旋转${canRead?'，轻触打开仿真翻页':''}`);
+    stage.insertAdjacentHTML('beforeend',`<span class="detail-model-hint">${canRead?'拖动旋转 · 轻触翻页':'拖动旋转 · 查看装帧'}</span>`);
+    const openReader=()=>{if(!canRead||!window.ArchiveBookReader)return;window.current=`detail/${b.id}`;window.ArchiveBookReader.mount(model);};
+    stage.addEventListener('pointerdown',event=>{
+      if(event.button!==0||document.body.classList.contains('hk-reader-active'))return;
+      start={id:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,dragging:false};
+    });
+    stage.addEventListener('pointermove',event=>{
+      if(!start||start.id!==event.pointerId)return;
+      if(!start.dragging&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>7){start.dragging=true;stage.setPointerCapture(event.pointerId);suppressClick=true;}
+      if(!start.dragging)return;
+      event.preventDefault();angle=Math.max(-1.2,Math.min(1.05,angle+(event.clientX-start.lastX)*.007));tilt=Math.max(-.32,Math.min(.38,tilt+(event.clientY-start.lastY)*.004));
+      start.lastX=event.clientX;start.lastY=event.clientY;schedule();
+    },{passive:false});
+    const finish=event=>{
+      if(!start||start.id!==event.pointerId)return;
+      if(start.dragging&&stage.hasPointerCapture(event.pointerId))stage.releasePointerCapture(event.pointerId);
+      if(start.dragging)setTimeout(()=>{suppressClick=false;},0);
+      start=null;
+    };
+    stage.addEventListener('pointerup',finish);stage.addEventListener('pointercancel',finish);
+    stage.addEventListener('click',event=>{
+      if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return;}
+      if(canRead){event.preventDefault();openReader();}
+    });
+    stage.addEventListener('keydown',event=>{
+      const directions={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.06],ArrowDown:[0,.06]};
+      if(directions[event.key]){event.preventDefault();const [x,y]=directions[event.key];angle=Math.max(-1.2,Math.min(1.05,angle+x));tilt=Math.max(-.32,Math.min(.38,tilt+y));paint();}
+      else if(canRead&&['Enter',' '].includes(event.key)){event.preventDefault();openReader();}
+    });
+    paint();
   }
   function desk() {
     const list=saved.map(id=>books.find(b=>b.id===id)).filter(Boolean);
@@ -283,21 +400,7 @@
     document.title=b?`${b.title} / DRC`:`${({home:'首页',library:'书库',desk:'阅览台'})[route]} / 设计文献研究中心`;
     if(route==='home'){bindShelf();bindIntroduction();}
     window.ArchiveBookRenderer.observe(main);
-    if(b&&!enterIntroduction) {
-      const stage=main.querySelector('.detail-stage'), canvas=stage.querySelector('canvas');
-      canvas.dataset.angle='-.43';canvas.dataset.tilt='.06';
-      window.ArchiveBookRenderer.draw(canvas,b);
-      let startX=0,startY=0,angle=-.43,dragging=false;
-      stage.addEventListener('pointerdown',event=>{startX=event.clientX;startY=event.clientY;dragging=true;});
-      stage.addEventListener('pointermove',event=>{
-        if(!dragging||Math.abs(event.clientY-startY)>Math.abs(event.clientX-startX))return;
-        const next=Math.max(-1,Math.min(.8,angle+(event.clientX-startX)*.006));
-        canvas.dataset.angle=String(next);window.ArchiveBookRenderer.draw(canvas,b);
-      });
-      const end=event=>{if(dragging){angle=Math.max(-1,Math.min(.8,angle+(event.clientX-startX)*.006));dragging=false;}};
-      stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',()=>{dragging=false;});stage.addEventListener('pointerleave',()=>{dragging=false;});
-      stage.setAttribute('aria-label','立体图书，可左右拖动查看');
-    }
+    if(b) bindDetailModel(b,enterIntroduction);
     if(route==='library') {
       updateResults();
       const input=main.querySelector('input');
@@ -325,8 +428,13 @@
     if(anchor) scrollPositions.set(route,scrollY);
     const filter=event.target.closest('[data-category]');
     if(filter){category=filter.dataset.category;document.querySelectorAll('[data-category]').forEach(c=>c.setAttribute('aria-pressed',String(c===filter)));updateResults();return;}
+    const view=event.target.closest('[data-view]');
+    if(view){libraryView=view.dataset.view;timelineIndex=0;updateResults();main.querySelector(`[data-view="${libraryView}"]`)?.focus({preventScroll:true});return;}
+    const year=event.target.closest('[data-timeline-year]');
+    if(year){selectTimelineYear(year.dataset.timelineYear);return;}
     const button=event.target.closest('[data-action]');if(!button)return;
     const action=button.dataset.action;
+    if(action==='timeline-prev'||action==='timeline-next'){moveTimeline(action==='timeline-next'?1:-1);return;}
     if(action==='previous'||action==='next') shelfListener?.(action==='next'?1:-1);
     if(action==='search') {
       scrollPositions.set(route,scrollY);
