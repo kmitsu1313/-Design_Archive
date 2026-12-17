@@ -12,7 +12,7 @@ function loadOnce(src) {
  return scripts.get(src);
 }
 function prepare(id) {
- const files = [id+'-pages.js', 'paper-lite.js', 'model-r14.js?v=lighting36'];
+ const files = [id+'-pages.js', 'paper-lite.js', 'reader-model.js?v=lighting36'];
  // Local file URLs need an embedded cover for WebGL. Online, reuse the detail image.
  if (location.protocol === 'file:') files.push(id+'-cover.js');
  return Promise.all(files.map(file => loadOnce('hongqi-reader/'+file)));

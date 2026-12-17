@@ -1,4 +1,4 @@
-// 书架和详情共用 hardcover-model-r7.js 的绘制入口与贴图缓存。
+// 书架和详情共用 hardcover-renderer.js 的绘制入口与贴图缓存。
 const textures8=new Map();
 libraryMode7='timeline';
 libraryIndex7=2;

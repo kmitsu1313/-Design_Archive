@@ -1,4 +1,4 @@
-// Derived from the supplied Design Archive ZIP: books-v6.js; edition-v7/v10/v11/v22.js; book-details-content.js. Original Chinese copy and cover assets retained.
+// Derived from the supplied Design Archive ZIP: reference-books.js; library-layout.js, minsheng-record.js, catalog-metadata.js, supplemental-details.js; book-details-content.js. Original Chinese copy and cover assets retained.
 window.ARCHIVE_BOOKS = [
   {
     "id": "wendao",
