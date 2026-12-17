@@ -70,3 +70,6 @@ html{overflow-y:scroll;scrollbar-gutter:stable}
 
 /* Keep reading controls above decorative image layers. */
 #nodes{z-index:15}
+
+/* R19: outline vessel on the existing progress marker. */
+#current-year{width:40px;height:40px;top:-42px;margin-left:0;transform:translateX(-50%);padding:0;background:transparent!important}#current-year svg{display:block;width:40px;height:40px}

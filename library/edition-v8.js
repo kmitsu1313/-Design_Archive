@@ -37,10 +37,9 @@ function bookModelSize12(book) {
  return {width:size.w||height*(size.frontRatio||(atlasWidth-spineWidth)/atlasHeight),height,depth:size.depth||height*spineWidth/atlasHeight,split:spineWidth/atlasWidth,estimated:!size.w||!size.h||!size.depth};
 }
 function orbitCuboid8(book) {
- const {width,height,depth,split}=bookModelSize12(book);
- const faces=["front","back","spine","pages","top","bottom"];
- return '<span class="orbit-cube12" role="img" aria-label="'+esc(book.title)+'" style="--front-size:'+(100/(1-split))+'%;--spine-size:'+(100/split)+'%;--width-mm12:'+width+';--height-mm12:'+height+';--depth-mm12:'+depth+';--cover12:url('+asset7(book)+')">'+
-  faces.map(face=>'<span class="orbit-face12 face12-'+face+'"></span>').join("")+'</span>';
+ const {height}=bookModelSize12(book);
+ return volume7(book).replace('style="', 'style="--height-mm23:'+height+';')
+   .replace('<canvas ', '<canvas data-angle="-.43" data-tilt=".06" ');
 }
 function stepOrbit8(n){setOrbit8(libraryIndex7+n);}
 library7=function(){const q=query.trim().toLowerCase(),list=referenceBooks.filter(d=>`${d.title} ${d.author} ${d.en} ${d.year}`.toLowerCase().includes(q));const toolbar=`<header class="library-toolbar7">${[['timeline','╱','时间序列'],['grid','⊞','图像书库'],['list','☰','书目列表']].map(([m,s,a])=>`<button aria-label="${a}" class="${libraryMode7===m?'active':''}" onclick="libraryMode7='${m}';render7()">${s}</button>`).join('')}</header>`;if(!list.length)return `<section class="library7">${toolbar}<p class="library-empty7">没有找到相关图书。</p></section>`;
