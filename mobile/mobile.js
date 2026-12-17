@@ -243,7 +243,7 @@
     const paragraphs=lines=>lines.map(p=>`<p>${esc(p)}</p>`).join('');
     const metaRows=[['作者',meta['作者']||b.author],['出版年份',meta['出版年']||b.year],['出版机构',meta['出版社']||b.publisher],['ISBN',meta.ISBN],['装帧',meta['装帧']],['页数',meta['页数']],['定价',meta['定价']]].filter(([,v])=>v);
     const stories = {
-      minsheng:['minsheng/mobile.html','进入民生设计 · 图像叙事'],
+      minsheng:['minsheng/mobile.html','进入民生设计交互阅读'],
       hongqi:['hongqi-revised/index.html','进入红旗设计手稿'],
       wendao:['wendao/index.html','进入问道 · 图像叙事']
     };
