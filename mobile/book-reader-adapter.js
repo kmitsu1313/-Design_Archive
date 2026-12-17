@@ -11,7 +11,5 @@
     renderer.draw(canvas,book);
   };
   // R14 owns only the reading overlay on mobile; desktop routing stays inert.
-  window.bind7=()=>{};
-  window.render7=()=>{};
   window.current=window.current||'';
 })();

@@ -1,7 +1,12 @@
 // Book detail enrichment only; collection routes and cover rendering stay with the existing edition.
-const detailsBeforeContent = details7;
-details7 = function(book) {
-  let html = detailsBeforeContent(book);
+// 依次补充基础模板。后面的馆藏记录可能替换前面的简介，顺序影响最终内容。
+function details7(book) {
+  let html = detailTemplate(book);
+  html = addDetailStage(html);
+  html = updateHongqiLink(html, book);
+  html = addBookSources(html, book);
+  html = addReadingGuide(html, book);
+  html = addSuppliedDetails(html, book);
   const record = bookDetailsContent[book.id];
   const section = (title, body) => '<section class="reveal7 book-section"><span>'+title+'</span><div class="book-fold"><div class="book-fold-inner">'+body+'</div></div></section>';
   const paragraphs = lines => lines.map(line => '<p>'+esc(line)+'</p>').join('');
@@ -46,10 +51,8 @@ details7 = function(book) {
 
 // Measure the real text height so short sections keep their natural layout.
 let bookFoldObserver;
-const bindBeforeBookFold = bind7;
-bind7 = function() {
-  bookFoldObserver?.disconnect();
-  bindBeforeBookFold();
+
+libraryRuntime.onBind(function bindBookFolds() {
   const folds = document.querySelectorAll('.book-detail-content .book-fold');
   if (!folds.length) return;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -110,5 +113,4 @@ bind7 = function() {
     refresh();
     bookFoldObserver.observe(inner);
   });
-};
-render7();
+}, () => bookFoldObserver?.disconnect());

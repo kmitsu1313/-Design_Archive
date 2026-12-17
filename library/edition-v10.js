@@ -2,8 +2,7 @@ const minsheng10={id:'minsheng',title:'共和国100个经典民生设计',en:'DE
 referenceBooks.push(minsheng10);collection.push(minsheng10);shelfBooks.push(minsheng10);
 // The generated front/spine atlas dimensions are set by the packaging step.
 dimensions7.push([280,420]);
-const detailBefore10=details7;
-details7=function(d){let html=detailBefore10(d);if(d.id==='hongqi')html=html.replace('hongqi.html?chapter=ca71','hongqi-revised/index.html');return html;};
+function updateHongqiLink(html, d) {if(d.id==='hongqi')html=html.replace('hongqi.html?chapter=ca71','hongqi-revised/index.html');return html;};
 // A departing DOM layer retains every shelf part, including its pseudo-element back rail.
 pickBook7=async function(id){
  if(entering9)return;const d=doc(id),item=$$('#app .shelf-item7').find(el=>referenceBooks[+el.dataset.index9]?.id===id);
@@ -31,4 +30,3 @@ pickBook7=async function(id){
  await flight.finished;
  }finally{if(target?.isConnected)target.style.visibility='';ghost?.remove();shelf?.remove();entering9=false;}
 };
-render7();

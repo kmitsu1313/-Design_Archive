@@ -19,7 +19,7 @@ const hardcoverPaper = (() => {
  ctx.fillRect(0,0,256,512);
  return paper;
 })();
-mesh8=function(canvas,d,flightAspect){
+function mesh8(canvas,d,flightAspect){
  const revision=(canvas._paintRevision||0)+1;canvas._paintRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){canvas.replaceWith(Object.assign(document.createElement('img'),{src:asset7(d),alt:d.title}));return;}
@@ -156,6 +156,4 @@ mesh8=function(canvas,d,flightAspect){
   return texture8(shelfAtlas7(d)).then(preview=>{if(!detail.image)paint(preview);});
  }
  return texture8(texture).then(paint).catch(()=>{if(canvas.isConnected&&canvas._paintRevision===revision)canvas.parentElement.innerHTML=flat8(d);});
-};
-
-render7();
+}

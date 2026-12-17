@@ -258,12 +258,11 @@ for (const record of auditedBooks11) {
   Object.assign(book, record, { en: record.subtitle });
 }
 
-const detailsBefore11 = details7;
-details7 = function(book) {
+function addBookSources(html, book) {
   const links = book.sources.map(([label, url]) =>
     '<li><a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a></li>'
   ).join('');
-  return detailsBefore11(book)
+  return html
     .replace(book.author + ' 著</p>', esc(book.author) + '</p>')
     .replace('<dt>出版年份</dt><dd>' + book.year + '</dd>', '<dt>出版年份</dt><dd>' + esc(book.date) + '</dd>')
     .replace('<dt>装帧</dt><dd>精装 / 图文研究</dd>', '<dt>ISBN</dt><dd>' + esc(book.isbn) + '</dd>')
@@ -308,9 +307,7 @@ function bindShelfDrag11(shelf) {
   shelf.ondragstart = event => event.preventDefault();
 }
 
-const bindBefore11 = bind7;
-bind7 = function() {
-  bindBefore11();
+libraryRuntime.onBind(function bindShelfDragAndText() {
   const shelf = $('.shelf-space7');
   if (shelf) bindShelfDrag11(shelf);
   for (const card of $$('.orbit-card8')) {
@@ -321,5 +318,4 @@ bind7 = function() {
     paragraph.textContent = paragraph.textContent.replace(/([，。！？；：、）》」』”’（《「『“‘])/g,
       (mark, index, text) => (index ? '\u2060' : '') + mark + (index + 1 < text.length ? '\u2060' : ''));
   }
-};
-render7();
+});
