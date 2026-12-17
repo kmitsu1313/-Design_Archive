@@ -117,8 +117,8 @@
       const changed=!centers.length||next.some((x,i)=>Math.abs(x-centers[i])>.1);
       centers=next;measuredWidth=width;return changed;
     };
-    const nearest=(left=shelf.scrollLeft)=>{
-      let lo=0,hi=centers.length-1;
+    const nearest=()=>{
+      const left=shelf.scrollLeft;let lo=0,hi=centers.length-1;
       while(lo<hi){const mid=(lo+hi)>>1;if(centers[mid]<left)lo=mid+1;else hi=mid;}
       return lo>0&&left-centers[lo-1]<centers[lo]-left?lo-1:lo;
     };
@@ -183,69 +183,6 @@
     },{signal});
     shelf.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();shelfListener(event.key==='ArrowRight'?1:-1);}if(event.key==='Enter'&&event.target===shelf){event.preventDefault();document.querySelector('.open-book').click();}},{signal});
     // Touch uses native momentum scrolling; mouse dragging also works in the desktop preview.
-    // Give native scrolling first refusal. Only track a stalled single-finger pan.
-    let swipe=null;
-    const passive={passive:true,signal};
-    const clearSwipe=()=>{swipe=null;};
-    const nativeScroll=()=>{if(!swipe?.axis)clearSwipe();};
-    window.addEventListener('scroll',nativeScroll,passive);
-    shelf.addEventListener('scroll',nativeScroll,passive);
-    window.addEventListener('touchcancel',clearSwipe,passive);
-    window.addEventListener('touchstart',event=>{
-      clearSwipe();
-      if(event.touches.length!==1||!main.contains(event.target)||window.visualViewport?.scale>1)return;
-      const {clientX:x,clientY:y}=event.touches[0];
-      swipe={x,y,left:shelf.scrollLeft,top:scrollY,onShelf:shelf.contains(event.target),
-        time:event.timeStamp,dx:0,dy:0,vx:0,vy:0};
-    },passive);
-    const clampTop=top=>Math.max(0,Math.min(top,document.scrollingElement.scrollHeight-document.scrollingElement.clientHeight));
-    const stalled=g=>shelf.isConnected&&shelf.scrollLeft===g.left&&scrollY===g.top&&requested===null;
-    window.addEventListener('touchmove',event=>{
-      const g=swipe;
-      if(!g||event.touches.length!==1)return;
-      const dx=g.x-event.touches[0].clientX,dy=g.y-event.touches[0].clientY;
-      const dt=Math.max(8,event.timeStamp-g.time);
-      g.vx=.5*g.vx+.5*(dx-g.dx)/dt;
-      g.vy=.5*g.vy+.5*(dy-g.dy)/dt;
-      g.dx=dx;g.dy=dy;g.time=event.timeStamp;
-      if(!g.axis){
-        if(!stalled(g))return clearSwipe();
-        if(Math.max(Math.abs(dx),Math.abs(dy))<12)return;
-        g.panStart??=g.time;
-        if(g.time-g.panStart<48)return;
-        g.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
-        if(g.axis==='x'){
-          if(!g.onShelf)return clearSwipe();
-          shelf.style.scrollSnapType='none';
-        }
-      }
-      if(g.axis==='x')shelf.scrollLeft=g.left+dx;
-      else window.scrollTo(0,clampTop(g.top+dy));
-    },passive);
-    window.addEventListener('touchend',event=>{
-      const g=swipe;
-      if(!g||event.touches.length)return;
-      const dx=g.x-event.changedTouches[0].clientX,dy=g.y-event.changedTouches[0].clientY;
-      if(!g.axis&&Math.max(Math.abs(dx),Math.abs(dy))<36)return clearSwipe();
-      const horizontal=g.axis?g.axis==='x':Math.abs(dx)>Math.abs(dy);
-      const coast=reduced?0:Math.max(0,1-(event.timeStamp-g.time)/100)*180;
-      const momentum=v=>Math.max(-2.5,Math.min(2.5,v))*coast;
-      const finish=()=>{
-        if(swipe!==g||!shelf.isConnected||interacting()||(!g.axis&&!stalled(g)))return;
-        clearSwipe();
-        if(horizontal&&g.onShelf){
-          const target=g.left+dx+momentum(g.vx);
-          let index=nearest(target);
-          if(index===nearest(g.left)&&Math.abs(dx)>=36)index+=Math.sign(dx);
-          moveTo(Math.max(0,Math.min(slides.length-1,index)));
-        }else if(!horizontal){
-          window.scrollTo({top:clampTop(g.top+dy+momentum(g.vy)),behavior:reduced?'instant':'smooth'});
-        }
-      };
-      // Quick flicks can end before Safari reports the first scroll.
-      if(g.axis)finish();
-      else requestAnimationFrame(()=>requestAnimationFrame(finish));
-    },passive);
     shelf.addEventListener('touchstart',()=>{touching=true;requested=null;clearTimeout(settleTimer);},{passive:true,signal});
     const touchEnd=event=>{touching=event.touches.length>0;if(!touching)armSettle();};
     shelf.addEventListener('touchend',touchEnd,{passive:true,signal});
