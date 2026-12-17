@@ -30,6 +30,13 @@ function bookModelSize12(book){
  const size=bookSizes12[book.id]||{},height=size.h||250;
  return {width:size.w||Math.round(height*.9*book.width/book.height),height,depth:size.depth||Math.round(4+(size.pages||290)*.055)};
 }
+// Use the same dimensions for the mobile detail canvas and the closed WebGL cover.
+function mobileBookSize(book) {
+ const size=bookModelSize12(book);
+ const thickness=Math.max(.075,Math.min(.17,size.depth/size.height*1.8));
+ return {width:book.width*(1-book.split)/book.height*size.height,
+         height:size.height,depth:thickness*size.height};
+}
 function texture(url) {
  if (!textures.has(url)) {
   const image = new Image();
@@ -65,8 +72,8 @@ function draw(canvas,d){
  const renderWidth=Math.round(rect.width*pixelRatio),renderHeight=Math.round(rect.height*pixelRatio);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const split=d.split;
- const size=bookModelSize12(d), thickness=Math.max(.075,Math.min(.17,size.depth/size.height*1.8));
- const ratio=d.width*(1-split)/d.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
+ const size=mobileBookSize(d), thickness=size.depth/size.height;
+ const ratio=size.width/size.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
  const detail = canvas.closest('.detail-stage');
  const previewUrl = '../library/assets/books/thumbs/book-' + d.cover + '.webp';
  const fullUrl = '../library/assets/books/book-' + d.cover + '.webp';
@@ -223,5 +230,5 @@ function observe(root){
   canvases.forEach(canvas=>{visible.add(canvas);schedule(canvas);});
  }
 }
-window.ArchiveBookRenderer={draw,observe,modelSize:bookModelSize12};
+window.ArchiveBookRenderer={draw,observe,modelSize:mobileBookSize};
 })();
