@@ -1,0 +1,48 @@
+@font-face {
+  font-family: KingHwa;
+  src: url("assets/KingHwaOldSong.woff2") format("woff2");
+  font-display: swap;
+}
+* {box-sizing:border-box}
+:root {--red:#620a20; --paper:#faf8f2; --line:#620a2030}
+body {margin:0; color:#302823; background:var(--paper) url("assets/paper.png"); font:16px/1.8 system-ui,sans-serif}
+body:has(dialog[open]) {overflow:hidden}
+button,a {font:inherit; color:var(--red); background:none; border:0; padding:0; text-decoration:none; cursor:pointer; min-height:44px; display:inline-flex; align-items:center}
+nav,.bar {display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:14px; background:var(--paper); padding:6px 5vw; border-bottom:1px solid var(--line)}
+nav {position:sticky; top:0; z-index:1; padding-top:max(6px,env(safe-area-inset-top))}
+output,small {font-size:13px; color:#836857; font-variant-numeric:tabular-nums}
+main {width:min(88%,580px); margin:auto; padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+header {padding:32px 0 20px; color:var(--red)}
+header p {margin:0; font-size:14px; letter-spacing:.08em}
+h1,h2 {font:normal 52px/1.16 KingHwa,serif; color:var(--red); margin:20px 0}
+h2 {font-size:30px; margin:8px 0 14px}
+article {border-top:1px solid var(--line); padding:24px 0 40px; scroll-margin-top:calc(56px + env(safe-area-inset-top))}
+article p {line-height:1.95; margin:12px 0}
+figure {margin:0 0 24px}
+figure button {display:block; width:100%}
+figure img {display:block; width:100%; height:clamp(210px,34svh,370px); object-fit:contain}
+figcaption {display:flex; justify-content:space-between; margin-top:12px; font-size:13px; color:var(--red)}
+.source,#next {border-bottom:1px solid var(--red); font-size:15px}
+dialog {border:0; padding:0; width:min(100%,660px); max-width:100%; max-height:100dvh; background:var(--paper); color:inherit; overscroll-behavior:contain}
+dialog::backdrop {background:#211713aa}
+dialog .bar:first-child {position:sticky; top:0; z-index:1}
+.bar strong {font-size:16px; font-weight:500}
+.bar button[aria-label] {font-size:26px; width:44px; justify-content:center}
+#chapters {padding:0 5vw 24px}
+summary {color:var(--red); padding:16px 0; cursor:pointer}
+details {border-bottom:1px solid var(--line)}
+details p {font-size:14px}
+details a,details div {display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; font-size:15px; border-top:1px solid var(--line)}
+#viewer[open] {height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto}
+#viewer .bar:last-child {padding-bottom:max(8px,env(safe-area-inset-bottom))}
+button:disabled {opacity:.35}
+#image-area {overflow:auto; display:grid; align-items:center}
+#large {width:100%; max-height:100%; object-fit:contain}
+#image-area.expanded {display:block}
+.expanded #large {width:210%; max-height:none}
+@media(prefers-reduced-motion:no-preference) {
+  @supports (animation-timeline:view()) {
+    figure img {animation:rise linear both; animation-timeline:view(); animation-range:entry 0% entry 80%}
+    @keyframes rise {from {opacity:.35; transform:translateY(24px)} to {opacity:1; transform:none}}
+  }
+}
