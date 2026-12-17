@@ -108,3 +108,7 @@ html.book-color-root,body.book-color-mode{background:var(--book-paper);color:var
 .site-header .brand { min-width:0; flex:0 1 244px }
 .sphere-link { flex:none; margin-left:auto; padding:12px 6px; font-size:12px; white-space:nowrap }
 .site-header .icon-button { flex:none }
+
+.home-shelf.is-opening .shelf-slide > a.is-selected .rendered-volume {opacity:0}
+.detail-actions {flex-wrap:wrap}
+.detail-actions > a:first-child {flex:1 0 100%}

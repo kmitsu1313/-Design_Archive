@@ -23,7 +23,7 @@
   try { const data = JSON.parse(localStorage.getItem(storageKey) || '[]'); if(Array.isArray(data)) saved = [...new Set(data.filter(id => books.some(b => b.id === id)))]; } catch {}
   let selected = 0, query = '', category = '全部', sort = 'collection';
   let route = '', returnRoute = 'home', scrollPositions = new Map(), shelfListener, shelfResize, introObserver;
-  let toastTimer, shelfEvents;
+  let toastTimer, shelfCleanup;
   let spineEntry='';
   window.addEventListener('archive:spine-open',event=>{spineEntry=event.detail?.id||'';});
   const categories = ['全部','工业设计','视觉文化','设计研究'];
@@ -82,85 +82,139 @@
       }),{threshold:.12,rootMargin:'0px 0px -96px 0px'});
       introObserver=observer;rows.forEach(row=>observer.observe(row));
     }
-    window.ArchiveSpines?.bind(center);
+    window.ArchiveSpines?.bind(main);
   }
   function updateShelf() {
     const b = books[selected];
-    document.querySelector('#shelf-caption').innerHTML = `<div><span class="eyebrow">${number(selected+1)} / ${number(books.length)} · ${esc(b.year)}</span><h2>${esc(b.title)}</h2><p>${esc(b.subtitle)}</p></div><a class="open-book" href="#detail/${b.id}" aria-label="打开 ${esc(b.title)}">OPEN</a>`;
-    document.querySelector('.shelf-dots').innerHTML = books.map((_,i)=>`<i class="${i===selected?'active':''}"></i>`).join('');
+    const caption=document.querySelector('#shelf-caption'),dots=document.querySelector('.shelf-dots');
+    if(!caption.firstElementChild){
+      caption.innerHTML='<div><span class="eyebrow"></span><h2></h2><p></p></div><a class="open-book">OPEN</a>';
+      dots.innerHTML=books.map(()=>'<i></i>').join('');
+    }
+    if(caption.dataset.index===String(selected))return;
+    caption.dataset.index=String(selected);
+    caption.querySelector('.eyebrow').textContent=`${number(selected+1)} / ${number(books.length)} · ${b.year}`;
+    caption.querySelector('h2').textContent=b.title;
+    caption.querySelector('p').textContent=b.subtitle;
+    const open=caption.querySelector('a');open.href=`#detail/${b.id}`;open.setAttribute('aria-label',`打开 ${b.title}`);
+    [...dots.children].forEach((dot,i)=>dot.classList.toggle('active',i===selected));
     document.querySelectorAll('.shelf-slide').forEach(slide=>slide.classList.toggle('chosen',Number(slide.dataset.index)===selected));
   }
   function bindShelf() {
     const shelf = document.querySelector('.shelf-window');
     const slides=[...shelf.querySelectorAll('.shelf-slide')];
-    const center = i => {
-      const slide=slides[i];
-      return slide.offsetLeft + slide.offsetWidth/2 - shelf.clientWidth/2;
+    const controller=new AbortController(),signal=controller.signal;
+    const pointers=new Set();
+    let centers=[],measuredWidth=0,pending=0,settleTimer=0,requested=null,mouseDown=false,touching=false;
+    let mouseStart=0,mouseScroll=0,dragged=false,lastScroll=0,requestStarted=0,resizePending=false;
+    const interacting=()=>mouseDown||touching||pointers.size>0||shelf.closest('.home-shelf').classList.contains('is-opening');
+    const measure = () => {
+      const width=shelf.clientWidth;
+      const next=slides.map(slide=>slide.offsetLeft+slide.offsetWidth/2-width/2);
+      const changed=!centers.length||next.some((x,i)=>Math.abs(x-centers[i])>.1);
+      centers=next;measuredWidth=width;return changed;
     };
-    const nearest = () => {
-      const middle=shelf.scrollLeft+shelf.clientWidth/2;
-      let closest=0,distance=Infinity;
-      slides.forEach((slide,i)=>{const d=Math.abs(slide.offsetLeft+slide.offsetWidth/2-middle);if(d<distance){closest=i;distance=d;}});
-      return closest;
+    const nearest=()=>{
+      const left=shelf.scrollLeft;let lo=0,hi=centers.length-1;
+      while(lo<hi){const mid=(lo+hi)>>1;if(centers[mid]<left)lo=mid+1;else hi=mid;}
+      return lo>0&&left-centers[lo-1]<centers[lo]-left?lo-1:lo;
     };
-    const jump = index => {
-      shelf.style.scrollSnapType='none';shelf.scrollLeft=center(index);
-      shelf.style.scrollSnapType='';
+    const warm = index => {
+      for(let i=Math.max(0,index-3);i<=Math.min(slides.length-1,index+3);i++){
+        const canvas=slides[i].querySelector('canvas');
+        if(canvas&&canvas.dataset.rendered!=='true')window.ArchiveBookRenderer.draw(canvas,books[Number(slides[i].dataset.index)]);
+      }
     };
-    jump(books.length+selected);updateShelf();
-    let pending,settleTimer,mouseDown=false;
-    shelfListener = n => {
-      let physical=nearest()+n;
-      if(physical<0||physical>=slides.length){jump(books.length+selected);physical=books.length+selected+n;}
-      selected=(physical+books.length)%books.length;
-      shelf.scrollTo({left:center(physical),behavior:reduced?'instant':'smooth'});updateShelf();
+    const jump = (index,offset=0) => {
+      warm(index);
+      const snap=shelf.style.scrollSnapType;
+      shelf.style.scrollSnapType='none';
+      shelf.scrollTo({left:centers[index]+offset,behavior:'instant'});
+      shelf.style.scrollSnapType=snap;
     };
+    const sync=()=>{if(shelf.clientWidth!==measuredWidth)return;const logical=nearest()%books.length;if(selected!==logical){selected=logical;updateShelf();}};
     const settle = () => {
-      if(!shelf.isConnected||mouseDown)return;
-      const physical=nearest();selected=physical%books.length;
-      if(physical<books.length||physical>=2*books.length)jump(books.length+selected);
-      updateShelf();
+      clearTimeout(settleTimer);
+      if(!shelf.isConnected||interacting())return;
+      if(shelf.clientWidth!==measuredWidth){armSettle();return;}
+      // An old scrollend can arrive just after a new smooth scroll starts.
+      if(requested!==null&&Math.abs(shelf.scrollLeft-centers[requested])>1&&performance.now()-requestStarted<1400){
+        settleTimer=setTimeout(settle,200);return;
+      }
+      requested=null;sync();
+      const physical=nearest(),offset=shelf.scrollLeft-centers[physical];
+      // Restoring mandatory snap off-center would cause an instant second jump.
+      if(Math.abs(offset)>1){shelf.style.scrollSnapType='none';moveTo(physical);return;}
+      if(physical<books.length||physical>=2*books.length)jump(books.length+selected,offset);
+      shelf.style.scrollSnapType='';
+      if(resizePending){resizePending=false;measure();jump(books.length+selected);}
+    };
+    const armSettle=()=>{clearTimeout(settleTimer);settleTimer=setTimeout(()=>{
+      if(performance.now()-lastScroll<180){armSettle();return;}settle();
+    },200);};
+    const moveTo=physical=>{
+      requested=physical;requestStarted=performance.now();warm(physical);
+      shelf.scrollTo({left:centers[physical],behavior:reduced?'instant':'smooth'});
+      armSettle();
+    };
+    measure();updateShelf();jump(books.length+selected);
+    shelfListener = n => {
+      let physical=(requested??nearest())+n;
+      if(physical<0||physical>=slides.length){
+        const current=nearest(),shift=physical<0?-books.length:books.length;
+        const rebased=current-shift;
+        if(rebased>=0&&rebased<slides.length)jump(rebased,shelf.scrollLeft-centers[current]);
+        physical-=shift;
+      }
+      moveTo(physical);
     };
     shelf.addEventListener('scroll',()=>{
-      cancelAnimationFrame(pending);
-      pending=requestAnimationFrame(()=>{
-        const logical=nearest()%books.length;
-        if(selected!==logical){selected=logical;updateShelf();}
-      });
-      clearTimeout(settleTimer);settleTimer=setTimeout(settle,160);
-    },{passive:true});
-    shelf.addEventListener('scrollend',settle);
-    shelf.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();shelfListener(event.key==='ArrowRight'?1:-1);}if(event.key==='Enter'&&event.target===shelf){location.hash='detail/'+books[selected].id;}});
+      lastScroll=performance.now();
+      if(!pending)pending=requestAnimationFrame(()=>{pending=0;sync();});
+      armSettle();
+    },{passive:true,signal});
+    shelf.addEventListener('scrollend',settle,{signal});
+    shelf.addEventListener('archive:shelf-resume',()=>{
+      pointers.clear();mouseDown=false;touching=false;dragged=false;requested=null;
+      measure();jump(nearest());settle();
+    },{signal});
+    shelf.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();shelfListener(event.key==='ArrowRight'?1:-1);}if(event.key==='Enter'&&event.target===shelf){event.preventDefault();document.querySelector('.open-book').click();}},{signal});
     // Touch uses native momentum scrolling; mouse dragging also works in the desktop preview.
-    shelfEvents = new AbortController();
-    const pointerOptions = {signal:shelfEvents.signal};
-    let mouseStart=0,mouseScroll=0,dragged=false;
-    shelf.addEventListener('dragstart',event=>event.preventDefault());
+    shelf.addEventListener('touchstart',()=>{touching=true;requested=null;clearTimeout(settleTimer);},{passive:true,signal});
+    const touchEnd=event=>{touching=event.touches.length>0;if(!touching)armSettle();};
+    shelf.addEventListener('touchend',touchEnd,{passive:true,signal});
+    shelf.addEventListener('touchcancel',touchEnd,{passive:true,signal});
+    shelf.addEventListener('dragstart',event=>event.preventDefault(),{signal});
     shelf.addEventListener('pointerdown',event=>{
+      pointers.add(event.pointerId);requested=null;clearTimeout(settleTimer);
       if(event.pointerType!=='mouse'||event.button!==0)return;
+      shelf.scrollTo({left:shelf.scrollLeft,behavior:'instant'});
       mouseStart=event.clientX;mouseScroll=shelf.scrollLeft;mouseDown=true;dragged=false;
-
-    });
-    window.addEventListener('pointermove',event=>{
-      if(!mouseDown||event.pointerType!=='mouse')return;
+    },{signal});
+    shelf.addEventListener('pointermove',event=>{
+      if(!mouseDown)return;
       const dx=event.clientX-mouseStart;
-      if(Math.abs(dx)>5&&!dragged){dragged=true;shelf.style.scrollSnapType='none';}
+      if(Math.abs(dx)>5&&!dragged){dragged=true;shelf.setPointerCapture(event.pointerId);shelf.style.scrollSnapType='none';}
       if(dragged){event.preventDefault();shelf.scrollLeft=mouseScroll-dx;}
-    },pointerOptions);
+    },{signal});
     const stopDrag=event=>{
-      if(!mouseDown)return;mouseDown=false;
-      if(!dragged)return;
-
-      const closest=nearest();selected=closest%books.length;
-      shelf.style.scrollSnapType='';shelf.scrollTo({left:center(closest),behavior:reduced?'instant':'smooth'});updateShelf();
+      pointers.delete(event.pointerId);
+      if(!mouseDown){armSettle();return;}mouseDown=false;
+      if(!dragged){armSettle();return;}
+      if(shelf.hasPointerCapture(event.pointerId))shelf.releasePointerCapture(event.pointerId);
+      // Keep native snapping disabled until the release animation finishes.
+      moveTo(nearest());
     };
-    window.addEventListener('pointerup',stopDrag,pointerOptions);
-    window.addEventListener('pointercancel',stopDrag,pointerOptions);
-    window.addEventListener('blur',stopDrag,pointerOptions);
-    shelf.addEventListener('click',event=>{if(dragged){event.preventDefault();event.stopPropagation();dragged=false;}},true);
+    window.addEventListener('pointerup',stopDrag,{signal});window.addEventListener('pointercancel',stopDrag,{signal});
+    shelf.addEventListener('click',event=>{if(dragged){event.preventDefault();event.stopPropagation();dragged=false;}},{capture:true,signal});
     shelfResize?.disconnect();
-    shelfResize=new ResizeObserver(()=>{if(shelf.isConnected)jump(books.length+selected);});
+    shelfResize=new ResizeObserver(()=>{
+      if(!shelf.isConnected||!measure())return;
+      if(interacting()||requested!==null){resizePending=true;return;}
+      jump(books.length+selected);
+    });
     shelfResize.observe(shelf);
+    shelfCleanup=()=>{controller.abort();cancelAnimationFrame(pending);clearTimeout(settleTimer);shelfResize?.disconnect();shelfListener=null;};
   }
   function filteredBooks() {
     const q=query.trim().toLocaleLowerCase();
@@ -188,7 +242,11 @@
     const intro=d.intro?.length?d.intro:[b.description];
     const paragraphs=lines=>lines.map(p=>`<p>${esc(p)}</p>`).join('');
     const metaRows=[['作者',meta['作者']||b.author],['出版年份',meta['出版年']||b.year],['出版机构',meta['出版社']||b.publisher],['ISBN',meta.ISBN],['装帧',meta['装帧']],['页数',meta['页数']],['定价',meta['定价']]].filter(([,v])=>v);
-    const stories = {hongqi:['hongqi-revised/index.html','进入红旗设计手稿'], wendao:['wendao/index.html','进入问道 · 图像叙事']};
+    const stories = {
+      minsheng:['minsheng/mobile.html','进入民生设计 · 图像叙事'],
+      hongqi:['hongqi-revised/index.html','进入红旗设计手稿'],
+      wendao:['wendao/index.html','进入问道 · 图像叙事']
+    };
     const story = stories[b.id];
     const isSaved=saved.includes(b.id);
     return `<div style="--book-paper:${b.bg};--book-ink:${b.ink}"><div class="detail-top" style="color:var(--book-ink)"><a class="back-link" href="#${returnRoute}">${svg('back')}返回${returnRoute==='desk'?'阅览台':returnRoute==='library'?'书库':'书架'}</a><span class="eyebrow" style="color:inherit;opacity:.8">${number(books.indexOf(b)+1)} / DESIGN LITERATURE</span></div>${fromSpine?'':`<div class="detail-stage">${volume(b)}</div>`}</div>
@@ -215,7 +273,8 @@
     const b=books.find(b=>route===`detail/${b.id}`);
     const enterIntroduction=!!b&&spineEntry===b.id;
     spineEntry='';
-    shelfEvents?.abort();
+    shelfCleanup?.();
+    shelfCleanup=null;
     introObserver?.disconnect();
     window.ArchiveSpines?.cleanup();
     bookTheme(b);
@@ -298,7 +357,7 @@
   history.scrollRestoration='manual';
   render();
   // The main site's portal embeds the library. Standalone previews use the ordinary link.
-  if (window.frameElement?.id === 'library') {
+  if (window.frameElement?.id === 'library' || (parent !== window && window.name === 'drc-library')) {
     window.addEventListener('message', event => {
       if (event.source !== parent || event.data?.type !== 'drc:route') return;
       const term = event.data.query || '';
