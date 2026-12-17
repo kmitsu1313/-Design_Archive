@@ -45,9 +45,6 @@ libraryRuntime.onBind(function bindDetailRotation() {
  });
 });
 
-// Preserve the cover aspect ratio and a deterministic front-to-back order.
-const orbitBefore17=setOrbit8;
-setOrbit8=function(index){orbitBefore17(index);document.querySelectorAll('.orbit-card8').forEach((card,i)=>{card.style.setProperty('--order17',100-i);});};
 
 // Source PNG dimensions: never stretch an atlas using stale metadata.
 [[1140,1380],[1125,1398],[1184,1328],[1122,1402],[1110,1417],[1062,1482],[1247,1261],[1163,1353],[1213,1296],[1215,1295],[1086,1448],[1024,1536]].forEach((size,i)=>{dimensions7[i]=size;});
