@@ -4,6 +4,7 @@
   "private": true,
   "description": "Design Archive static site local preview",
   "scripts": {
-    "dev": "node scripts/dev-server.cjs"
+    "dev": "node scripts/dev-server.cjs",
+    "test": "node --test scripts/library-runtime.test.cjs"
   }
 }

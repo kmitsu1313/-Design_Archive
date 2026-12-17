@@ -1,0 +1,23 @@
+collection.push({id:'hongqi',en:'Hongqi',title:'红旗：一部轿车的设计使命',year:2026,type:'图书',topic:'结构',cover:1,code:'17'});
+let deckPosition=0,galleryIndex=0,galleryOrigin=null,studyStep=0;
+const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+const symbol=(v)=>({timeline:'╱',grid:'⊞',list:'☰'}[v]);
+function sharedBook(d){return `<div class="book-continuity" style="view-transition-name:volume-${d.id}">${book(d)}</div>`}
+function circularOffset(i){let o=i-selectedVolume;if(o>3)o-=6;if(o< -3)o+=6;return o}
+function caseDetail(id){const d=doc(id);return `<section class="publication"><div class="publication-hero">${backLink()}<a href="#read/${id}" class="publication-book" aria-label="阅读 ${d.title}">${sharedBook(d)}</a><small class="publication-number">${d.code} / ${d.year}</small><a href="#read/${id}" class="reading-arrow" aria-label="继续阅读">↓</a></div><div class="publication-body"><aside><p class="eyebrow">${types[d.type]} / ${d.topic}</p><h1>${d.title}</h1><small>${d.en}</small><dl><dt>年代</dt><dd>${d.year}</dd><dt>资料</dt><dd>示意节选</dd></dl><a href="#read/${id}" class="line-action" aria-label="开始阅读">阅读 <span>↗</span></a><a href="#gallery/${id}/0" class="line-action">图像索引 <span>⊞</span></a></aside><article><section><h2>内容简介 <small> / ABOUT</small></h2>${blank(8)}</section><section><h2>书中章节 <small> / CONTENTS</small></h2>${chapterNames(d).map(([en,zh],i)=>`<a class="chapter-row" href="#read/${id}/${i}"><small>0${i+1}</small><span>${zh}</span><span>↗</span></a>`).join('')}</section><section><h2>相关研究</h2>${blank(6)}<a href="#topic/${id}" class="line-action">${id==='hongqi'?'设计手稿的时间线':'形态与结构的演变'} <span>↗</span></a></section></article></div></section>`}
+function start(id){return detail(id)}
+function modeButtons(){return `<div class="view-switch" role="group" aria-label="排列方式">${['timeline','grid','list'].map(v=>`<button aria-label="${{timeline:'时间排列',grid:'图像网格',list:'文字列表'}[v]}" title="${{timeline:'时间排列',grid:'图像网格',list:'文字列表'}[v]}" aria-pressed="${mode===v}" class="${mode===v?'active':''}" onclick="setMode('${v}')">${symbol(v)}</button>`).join('')}</div>`}
+function previewInfo(d){return `<small>${d.year} / ${d.type} / ${d.code}</small><h3>${d.title}</h3><small>${d.en}</small>${blank(3)}`}
+function moveDeck(dir){deckPosition=clamp(deckPosition+dir,0,matches().length-1);$$('.deck-item').forEach((a,i)=>a.style.setProperty('--position',i-deckPosition));const d=matches()[deckPosition];if(d){$('#deck-current').textContent=d.year;$('#hover-info').innerHTML=previewInfo(d)}}
+function carSVG(){return `<svg class="car-svg" viewBox="0 0 600 240" aria-label="轿车轮廓"><g class="car-body"><path d="M62 135L91 104L204 91L254 48L382 48L445 96L516 108L542 141L538 174H64Z"/><path d="M220 92L263 59H319V93ZM330 59H375L419 94H330Z"/><path d="M82 131H526M321 99V164M439 105V164M209 105V162"/><path d="M90 151H125M473 151H520"/></g><g class="car-wheels"><circle cx="163" cy="172" r="37"/><circle cx="163" cy="172" r="20"/><circle cx="451" cy="172" r="37"/><circle cx="451" cy="172" r="20"/></g></svg>`}
+function topic(id){return reading(id==='hongqi'?'hongqi':id)}
+function reading(id){const d=doc(id);return id==='hongqi'?driveReading(d):objectReading(d)}
+function openGallery(id,n=0){galleryOrigin={route:current,y:scrollY};galleryIndex=n;go('gallery/'+id+'/'+n)}
+function closeGallery(){if(galleryOrigin){restoreY=galleryOrigin.y;go(galleryOrigin.route)}else go('read/'+current.split('/')[1])}
+function shelf(){return deskTemplate().replace('Reading <i>desk.</i>','阅览台').replace('Resume / 恢复上次位置','恢复上次位置').replace(/My <i>reading desk.<\/i>/g,'阅览台').replace(/Your next <i>reading.<\/i>/g,'暂无保存').replaceAll('Continue / 继续','继续阅读').replaceAll('Explore the index / 浏览资料','浏览资料').replaceAll('Resume / 继续','继续阅读')}
+function renderCaseRoute(){svgCounter=0;document.body.classList.toggle('is-reader',/^(read|topic)\//.test(current));document.body.classList.toggle('is-archive',current.startsWith('search'));const [path]=current.split('?'),[name,id,n]=path.split('/');if(name==='gallery'){app.innerHTML=gallery(id,n);$('#saved-count').textContent=saved.length;bindPage();onScroll()}else renderArchiveRoute();document.title=(id?doc(id).title:({home:'文献选阅',search:'资料索引',cases:'案例选读',shelf:'阅览台'}[name]||'文献资料库'))+' / Design Archive'}
+$('.wordmark').innerHTML='文献资料库 <small>DESIGN ARCHIVE</small>';
+$('.site-header nav').innerHTML='<a href="#home">选阅</a><a href="#search">资料</a><a href="#cases">案例</a><a href="#shelf">阅览台</a>';
+$('#search-title').textContent='检索资料';
+$('#save-title').textContent='保存阅读位置';
+$('footer').innerHTML='<div class="quiet-footer"><span>文献资料库 <small>DESIGN ARCHIVE</small></span><span>交互原型 / 正文与手稿以灰块示意</span><a href="#search">资料索引 ↗</a></div>';
