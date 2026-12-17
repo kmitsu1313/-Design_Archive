@@ -13,13 +13,13 @@
 .home-shelf .shelf-scene:before{content:'';position:absolute;left:0;right:0;bottom:103px;height:17px;background:repeating-linear-gradient(0deg,#3b3532 0 2px,#29282a 2px 5px);border-top:3px solid #636164;z-index:-1}
 .home-shelf .shelf-rail{position:absolute;left:-4px;right:-4px;height:34px;bottom:28px;background:repeating-linear-gradient(0deg,#242326 0 2px,#302d2d 2px 4px,#3a3430 4px 5px,#28272a 5px 8px);box-shadow:0 8px 0 #29292a,0 16px 0 #565557,0 24px 0 #303133,0 30px 19px #0002;border-top:4px solid #666363;border-bottom:3px solid #1e2022}
 .home-shelf .shelf-rail:before{content:'';position:absolute;left:0;right:0;bottom:100%;height:18px;background:repeating-linear-gradient(0deg,#383536 0 2px,#4c4540 2px 3px,#353234 3px 5px);transform:skewX(-9deg);transform-origin:bottom}
-.home-shelf .shelf-window{position:absolute;inset:0 0 58px;display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding:0;height:auto;touch-action:auto;cursor:grab;outline-offset:-3px}
+.home-shelf .shelf-window{position:absolute;inset:0 0 58px;display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding:0;height:auto;touch-action:pan-x pan-y;cursor:grab;outline-offset:-3px}
 .home-shelf .shelf-window:active{cursor:grabbing}
 .home-shelf .shelf-window::-webkit-scrollbar{display:none}
 .home-shelf .shelf-slide{flex:0 0 var(--shelf-step);height:100%;padding:0;display:flex;align-items:flex-end;justify-content:center;scroll-snap-align:center;perspective:none;position:relative}
 .home-shelf .shelf-slide:first-child{margin-left:calc((100% - var(--shelf-step))/2)}
 .home-shelf .shelf-slide:last-child{margin-right:calc((100% - var(--shelf-step))/2)}
-.home-shelf .shelf-slide>a{height:calc(var(--shelf-book-height)*var(--book-scale));width:auto;display:flex;align-items:flex-end;justify-content:center;position:relative;transform-origin:center bottom;transition:transform .45s cubic-bezier(.22,1,.36,1);user-select:none;-webkit-user-drag:none;touch-action:auto}
+.home-shelf .shelf-slide>a{height:calc(var(--shelf-book-height)*var(--book-scale));width:auto;display:flex;align-items:flex-end;justify-content:center;position:relative;transform-origin:center bottom;transition:transform .45s cubic-bezier(.22,1,.36,1);user-select:none;-webkit-user-drag:none;touch-action:pan-x pan-y}
 .home-shelf .shelf-slide.chosen>a{transform:scale(1.08)}
 .home-shelf .shelf-slide .rendered-volume{height:100%;max-height:none;max-width:none;transform:none;filter:drop-shadow(7px 5px 4px #0002)}
 .home-shelf .shelf-slide a:active .volume{transform:none}

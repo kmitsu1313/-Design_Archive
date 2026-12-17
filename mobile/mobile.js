@@ -183,34 +183,6 @@
     },{signal});
     shelf.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();shelfListener(event.key==='ArrowRight'?1:-1);}if(event.key==='Enter'&&event.target===shelf){event.preventDefault();document.querySelector('.open-book').click();}},{signal});
     // Touch uses native momentum scrolling; mouse dragging also works in the desktop preview.
-    // Let Safari finish asynchronous scrolling before rescuing a completely ignored swipe.
-    // Watch both axes so a diagonal gesture never triggers a second movement.
-    let swipe=null;
-    const clearSwipe=()=>{swipe=null;};
-    const passive={passive:true,signal};
-    window.addEventListener('scroll',clearSwipe,passive);
-    shelf.addEventListener('scroll',clearSwipe,passive);
-    window.addEventListener('touchcancel',clearSwipe,passive);
-    window.addEventListener('touchstart',event=>{
-      clearSwipe();
-      if(event.touches.length!==1||!main.contains(event.target)||window.visualViewport?.scale>1)return;
-      const {clientX:x,clientY:y}=event.touches[0];
-      swipe={x,y,left:shelf.scrollLeft,top:scrollY,onShelf:shelf.contains(event.target)};
-    },passive);
-    window.addEventListener('touchend',event=>{
-      const start=swipe;
-      if(!start||event.touches.length)return;
-      const dx=start.x-event.changedTouches[0].clientX,dy=start.y-event.changedTouches[0].clientY;
-      if(Math.max(Math.abs(dx),Math.abs(dy))<36)return;
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{
-        if(swipe!==start||!shelf.isConnected||interacting()||requested!==null||
-           shelf.scrollLeft!==start.left||scrollY!==start.top)return;
-        clearSwipe();
-        if(Math.abs(dx)>Math.abs(dy)){
-          if(start.onShelf)shelfListener(Math.sign(dx));
-        }else window.scrollBy({top:dy,behavior:reduced?'instant':'smooth'});
-      }));
-    },passive);
     shelf.addEventListener('touchstart',()=>{touching=true;requested=null;clearTimeout(settleTimer);},{passive:true,signal});
     const touchEnd=event=>{touching=event.touches.length>0;if(!touching)armSettle();};
     shelf.addEventListener('touchend',touchEnd,{passive:true,signal});
