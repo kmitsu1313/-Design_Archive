@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg', A=window.
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t, smooth=t=>{t=clamp(t);return t*t*(3-2*t)}, reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el=(tag,attrs={},parent)=>{const n=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));parent?.append(n);return n};
 const captions={fleet:'出厂前的检查与护理 / p.134',security:'CA772型高级轿车 / p.133',ambulance:'CA770W型救护车 / 1980年车型 / p.137',design:'贾延良绘制的检阅车设计图 / p.139',real:'CA770TJ型检阅车 / p.138',full:'红旗检阅车完整跨页绘图 / p.140–141',head:'圆筒大灯与竖条格栅 / p.143',tail:'宫灯式尾灯 / p.142',wheel:'侧面线脚 / p.142',interior:'内饰 / p.142',east:'东风CA71 / 第二章第一节，p.048–049',dragon:'东风轿车龙标 / 第二章第一节，p.050'};
-A.east={src:'assets/c2-car.png',w:567,h:373};A.dragon={src:'assets/c2-dragon.jpg',w:376,h:269};
+A.east={src:'assets/c2-car.webp',w:567,h:373};A.dragon={src:'assets/c2-dragon.jpg',w:376,h:269};
 const STORY_LEFT=35;
 const sequence=['01','02','03','04','05A','05B','08','06','07','09A','09B','10A','10B','11','12'];
 const defs=$('#stage defs');const blur=el('filter',{id:'block-glow',x:'-30%',y:'-40%',width:'160%',height:'180%'},defs);el('feGaussianBlur',{stdDeviation:20},blur);

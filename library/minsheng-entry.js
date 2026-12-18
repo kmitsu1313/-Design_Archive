@@ -1,0 +1,2 @@
+/* Correct this book's byline from the supplied copyright page. */
+(()=>{for(const list of [referenceBooks,collection,shelfBooks])for(const book of list)if(book.id==='minsheng'){Object.assign(book,{author:'林晶晶',publisher:'江苏凤凰美术出版社'});}if(typeof reading13!=='undefined')reading13.minsheng=['日常器物中的设计','全书以四个历史阶段组织100个民生设计案例。原书目录可在交互阅读中查看。','本次正文收录第一章原书001—088页，包含17个案例，可翻阅原页或进入图像交互阅读。'];})();

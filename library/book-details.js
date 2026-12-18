@@ -1,7 +1,12 @@
 // Book detail enrichment only; collection routes and cover rendering stay with the existing edition.
-const detailsBeforeContent = details7;
-details7 = function(book) {
-  let html = detailsBeforeContent(book);
+// 依次补充基础模板。后面的馆藏记录可能替换前面的简介，顺序影响最终内容。
+function details7(book) {
+  let html = detailTemplate(book);
+  html = addDetailStage(html);
+  html = updateHongqiLink(html, book);
+  html = addBookSources(html, book);
+  html = addReadingGuide(html, book);
+  html = addSuppliedDetails(html, book);
   const record = bookDetailsContent[book.id];
   const section = (title, body) => '<section class="reveal7 book-section"><span>'+title+'</span><div class="book-fold"><div class="book-fold-inner">'+body+'</div></div></section>';
   const paragraphs = lines => lines.map(line => '<p>'+esc(line)+'</p>').join('');
@@ -35,8 +40,10 @@ details7 = function(book) {
     if(book.id==='wendao')html=html.replace(/截图中的读者评论将本书视作/g,'本书可视作').replace(/此处为读者观点摘要，不作为作者自述。/g,'').replace('读者观点 · 摘要','书本简评');
   }
   if(!record) html=html.replace(/(<span>书本简评<\/span><div class="copy22">)([\s\S]*?)(<\/div>)/,(_,start,copy,end)=>start+'<div class="reader-entry">'+avatar()+'<div>'+copy+'</div></div>'+end);
-  if (book.id === 'wendao') {
-    html = html.replace('</aside>', '<a class="case-link7" href="wendao/index.html">进入问道交互阅读<span>↗</span></a></aside>');
+  if (book.id === 'wendao' || book.id === 'minsheng') {
+    const title = book.id === 'wendao' ? '问道' : '民生设计';
+    const link = '<a class="case-link7" href="' + book.id + '/index.html">进入' + title + '交互阅读<span>↗</span></a>';
+    html = html.replace('</aside>', link + '</aside>');
   }
   return html;
 };
@@ -44,10 +51,8 @@ details7 = function(book) {
 
 // Measure the real text height so short sections keep their natural layout.
 let bookFoldObserver;
-const bindBeforeBookFold = bind7;
-bind7 = function() {
-  bookFoldObserver?.disconnect();
-  bindBeforeBookFold();
+
+libraryRuntime.onBind(function bindBookFolds() {
   const folds = document.querySelectorAll('.book-detail-content .book-fold');
   if (!folds.length) return;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -108,5 +113,4 @@ bind7 = function() {
     refresh();
     bookFoldObserver.observe(inner);
   });
-};
-render7();
+}, () => bookFoldObserver?.disconnect());

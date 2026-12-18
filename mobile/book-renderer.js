@@ -2,6 +2,26 @@
 (() => {
   'use strict';
 const textures=new Map();
+// Reuse the existing canvas pixels across the shelf's repeated book cycles.
+// Entries refer to live canvases rather than allocating a second bitmap per book.
+const renderedCanvases=new Map(),maxRenderedCanvases=48;
+function rememberCanvas(canvas,book,signature){
+ const key=`${book.id}:${signature}`;
+ renderedCanvases.delete(key);renderedCanvases.set(key,canvas);
+ while(renderedCanvases.size>maxRenderedCanvases)renderedCanvases.delete(renderedCanvases.keys().next().value);
+}
+function reuseCanvas(canvas,ctx,book,signature,width,height){
+ const key=`${book.id}:${signature}`,source=renderedCanvases.get(key);
+ if(!source||source===canvas)return false;
+ if(!source.isConnected||source.dataset.renderSignature!==signature||source.width!==width||source.height!==height){
+  renderedCanvases.delete(key);return false;
+ }
+ canvas.width=width;canvas.height=height;
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0);
+ canvas.dataset.rendered='true';canvas.dataset.modelEdition='hardcover';canvas.dataset.faceCount=source.dataset.faceCount;
+ canvas.dataset.renderSignature=signature;rememberCanvas(canvas,book,signature);
+ return true;
+}
 const bookSizes12={
  concept:{w:168,h:235,pages:403},shanghai:{w:190,h:250,depth:23.9},museum:{h:210,pages:246},
  wendao:{pages:272},industry:{pages:227},science:{pages:273},flowers:{pages:271},nation:{pages:247},minsheng:{pages:500}
@@ -10,11 +30,25 @@ function bookModelSize12(book){
  const size=bookSizes12[book.id]||{},height=size.h||250;
  return {width:size.w||Math.round(height*.9*book.width/book.height),height,depth:size.depth||Math.round(4+(size.pages||290)*.055)};
 }
-function texture(book){
- const url=`../library/assets/books/book-${book.cover}.png`;
- if(!textures.has(url))textures.set(url,new Promise((resolve,reject)=>{
-  const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Book cover unavailable'));im.src=url;
- }));
+// Use the same dimensions for the mobile detail canvas and the closed WebGL cover.
+function mobileBookSize(book) {
+ const size=bookModelSize12(book);
+ const thickness=Math.max(.075,Math.min(.17,size.depth/size.height*1.8));
+ return {width:book.width*(1-book.split)/book.height*size.height,
+         height:size.height,depth:thickness*size.height};
+}
+function texture(url) {
+ if (!textures.has(url)) {
+  const image = new Image();
+  textures.set(url, new Promise((resolve,reject) => {
+   image.onload = () => resolve(image);
+   image.onerror = () => {
+    textures.delete(url);
+    reject(new Error('Book cover unavailable'));
+   };
+   image.src = url;
+  }));
+ }
  return textures.get(url);
 }
 function fallback(canvas,book){
@@ -28,7 +62,8 @@ function fallback(canvas,book){
  host.dataset.renderFallback='true';
 }
 function draw(canvas,d){
- if(!canvas || !d || !canvas.isConnected)return;
+ if (canvas._bookSession) return;
+ if(!canvas || !d || !canvas.isConnected || canvas.dataset.readerReady==='r12')return;
  const revision=(canvas.__archiveDrawRevision||0)+1;canvas.__archiveDrawRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){fallback(canvas,d);return;}
@@ -37,10 +72,22 @@ function draw(canvas,d){
  const renderWidth=Math.round(rect.width*pixelRatio),renderHeight=Math.round(rect.height*pixelRatio);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const split=d.split;
- const size=bookModelSize12(d), thickness=Math.max(.075,Math.min(.17,size.depth/size.height*1.8));
- const ratio=d.width*(1-split)/d.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
- const signature=`${renderWidth}x${renderHeight}:${angle}:${tilt}`;
+ const size=mobileBookSize(d), thickness=size.depth/size.height;
+ const ratio=size.width/size.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=rect.width/rect.height;
+ const detail = canvas.closest('.detail-stage');
+ const previewUrl = '../library/assets/books/thumbs/book-' + d.cover + '.webp';
+ const fullUrl = '../library/assets/books/book-' + d.cover + '.webp';
+ if (detail && !canvas._coverLoading && !canvas._fullCover) {
+  canvas._coverLoading = true;
+  texture(fullUrl).then(image => {
+   canvas._fullCover = image;
+   if (canvas.isConnected && !canvas._bookSession) draw(canvas,d);
+  }).catch(() => { canvas._coverLoading = false; });
+ }
+ const full = detail && canvas._fullCover;
+ const signature=`${renderWidth}x${renderHeight}:${angle}:${tilt}:${full ? "full" : "preview"}`;
  if(canvas.dataset.renderSignature===signature)return;
+ if(reuseCanvas(canvas,ctx,d,signature,renderWidth,renderHeight))return;
  const faces=[];
  function box(a,b,lo,hi,board,side){
   const p=[
@@ -110,8 +157,11 @@ function draw(canvas,d){
   });
   ctx.save();path(expanded);ctx.clip();ctx.setTransform(m[0],n[0],m[1],n[1],m[2],n[2]);ctx.drawImage(source,0,0);ctx.restore();
  }
- texture(d).then(im=>{
-  if(!canvas.isConnected||canvas.__archiveDrawRevision!==revision)return;
+ const ready = full ? Promise.resolve(full) : texture(previewUrl);
+ ready.then(im=>{
+  if(!canvas.isConnected||canvas._bookSession||canvas.__archiveDrawRevision!==revision)return;
+  // Another clone may have completed while this shared texture was loading.
+  if(reuseCanvas(canvas,ctx,d,signature,renderWidth,renderHeight))return;
   canvas.width=renderWidth;canvas.height=renderHeight;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   const paper=document.createElement('canvas');paper.width=256;paper.height=512;const pc=paper.getContext('2d');pc.fillStyle='#f1eddf';pc.fillRect(0,0,256,512);for(let i=0;i<256;i+=2){pc.fillStyle=i%6?'#e7e2d6':'#d9d2c3';pc.fillRect(i,0,.5,512);}const pg=pc.createLinearGradient(0,0,256,0);pg.addColorStop(0,'#00000018');pg.addColorStop(.2,'#ffffff10');pg.addColorStop(1,'#00000010');pc.fillStyle=pg;pc.fillRect(0,0,256,512);
   const binding=document.createElement('canvas');binding.width=64;binding.height=512;const bc=binding.getContext('2d');bc.fillStyle=d.accent||d.bg||'#66574d';bc.fillRect(0,0,64,512);
@@ -134,10 +184,11 @@ function draw(canvas,d){
   }
   canvas.dataset.rendered='true';canvas.dataset.modelEdition='hardcover';canvas.dataset.faceCount=String(faces.length);
   canvas.dataset.renderSignature=signature;
- }).catch(()=>{fallback(canvas,d);});
+  rememberCanvas(canvas,d,signature);
+ }).catch(()=>{if(canvas.__archiveDrawRevision===revision && !canvas._bookSession)fallback(canvas,d);});
 };
 
-let intersectionObserver=null,resizeObserver=null;
+let intersectionObserver=null,resizeObserver=null,shelfObservers=[];
 let visible=new WeakSet(),pending=new WeakSet();
 const getBook=canvas=>(window.ARCHIVE_BOOKS||[]).find(book=>book.id===canvas.dataset.bookId);
 function schedule(canvas){
@@ -147,20 +198,37 @@ function schedule(canvas){
 }
 function observe(root){
  intersectionObserver?.disconnect();resizeObserver?.disconnect();
+ shelfObservers.forEach(observer=>observer.disconnect());shelfObservers=[];
  visible=new WeakSet();pending=new WeakSet();
+ renderedCanvases.clear();
  const canvases=[...root.querySelectorAll('canvas[data-book-id]')];
+ canvases.forEach(canvas=>{
+  const book=getBook(canvas);
+  if(book&&canvas.dataset.renderSignature)rememberCanvas(canvas,book,canvas.dataset.renderSignature);
+ });
  if('ResizeObserver' in window){
   resizeObserver=new ResizeObserver(entries=>entries.forEach(({target})=>{if(visible.has(target))schedule(target);}));
   canvases.forEach(canvas=>resizeObserver.observe(canvas));
  }
  if('IntersectionObserver' in window){
-  intersectionObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+  const onVisibility=entries=>entries.forEach(entry=>{
    if(entry.isIntersecting){visible.add(entry.target);schedule(entry.target);}else visible.delete(entry.target);
-  }),{root:null,rootMargin:'180px 100px',threshold:0});
-  canvases.forEach(canvas=>intersectionObserver.observe(canvas));
+  });
+  const shelfCanvases=new Set();
+  root.querySelectorAll('.shelf-window').forEach(shelf=>{
+   const observer=new IntersectionObserver(onVisibility,{
+    root:shelf,rootMargin:`0px ${Math.max(400,Math.ceil(shelf.clientWidth))}px`,threshold:0
+   });
+   canvases.filter(canvas=>canvas.closest('.shelf-window')===shelf).forEach(canvas=>{
+    shelfCanvases.add(canvas);observer.observe(canvas);
+   });
+   shelfObservers.push(observer);
+  });
+  intersectionObserver=new IntersectionObserver(onVisibility,{root:null,rootMargin:'180px 100px',threshold:0});
+  canvases.filter(canvas=>!shelfCanvases.has(canvas)).forEach(canvas=>intersectionObserver.observe(canvas));
  }else{
   canvases.forEach(canvas=>{visible.add(canvas);schedule(canvas);});
  }
 }
-window.ArchiveBookRenderer={draw,observe};
+window.ArchiveBookRenderer={draw,observe,modelSize:mobileBookSize};
 })();

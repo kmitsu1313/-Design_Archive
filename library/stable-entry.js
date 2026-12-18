@@ -1,3 +1,24 @@
+// 桌面书架按脚本加载顺序注册功能。先逆序清理上一页，再顺序绑定新页面。
+// 在模块初始化时注册一次，避免每次渲染重复添加监听器或覆盖全局函数。
+const libraryRuntime = (() => {
+  const bindings = [];
+  const cleanups = [];
+
+  function onBind(bind, cleanup) {
+    bindings.push({ bind, cleanup });
+  }
+
+  function bindPage() {
+    while (cleanups.length) cleanups.pop()();
+    for (const { bind, cleanup } of bindings) {
+      bind();
+      if (cleanup) cleanups.push(cleanup);
+    }
+  }
+
+  return { onBind, bindPage };
+})();
+
 /* Earlier editions install templates and handlers; paint once they are all registered. */
 window.archiveBootPending = true;
 window.finishArchiveBoot25 = function () {

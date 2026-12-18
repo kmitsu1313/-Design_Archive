@@ -55,3 +55,8 @@ body.library-reference23 .orbit-controls8 {left:30%;right:25%;bottom:3%}
 body.detail-mode9,body.detail-mode9 .site-header{animation:none!important}
 .detail7::before{display:none!important}
 .detail-meta7.reveal7,.detail-text7 .reveal7{opacity:1!important;transform:none!important;transition:none!important}
+
+/* R23: only the year-flow model; keep card placement and hover lift. */
+.orbit8 .orbit-card8>.model8{position:absolute;left:50%;top:50%;height:calc(var(--height-mm23,250)*var(--mm12));width:auto;margin:0;translate:-50% -50%;transition:translate .8s cubic-bezier(.22,1,.36,1)}
+.orbit8 .orbit-card8:is(:hover,:focus-visible)>.model8{translate:-50% calc(-50% - 38px)}
+@media(prefers-reduced-motion:reduce){.orbit8 .orbit-card8>.model8{transition:none}}

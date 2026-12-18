@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>共和国100个经典民生设计 · 图像叙事</title>
+  <link rel="stylesheet" href="mobile.css?v=assets36">
+  <script defer src="content.js?v=assets36"></script>
+  <script defer src="mobile.js"></script>
+</head>
+<body>
+  <nav>
+    <a href="../index.html?layout=mobile#detail/minsheng">← 图书介绍</a>
+    <output id="progress"></output>
+    <button id="contents">全书目录</button>
+  </nav>
+  <main>
+    <header>
+      <p>共和国100个经典民生设计</p>
+      <h1>共和国诞生<br>设计启航</h1>
+      <p>第一章　1949 — 1959</p>
+    </header>
+    <div id="cases"></div>
+    <button id="next">第二章　社会主义建设：设计探索 →</button>
+  </main>
+  <dialog id="directory" aria-label="全书目录">
+    <div class="bar"><strong>全书目录</strong><button aria-label="关闭目录">×</button></div>
+    <div id="chapters"></div>
+  </dialog>
+  <dialog id="viewer" aria-label="图片与原书">
+    <div class="bar"><strong id="caption"></strong><button aria-label="关闭图片">×</button></div>
+    <div id="image-area"><img alt="" id="large"></div>
+    <div class="bar"><button id="prev">上一页</button><button id="zoom">放大</button><button id="forward">下一页</button></div>
+  </dialog>
+</body>
+</html>

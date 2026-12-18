@@ -1,4 +1,4 @@
-/* One continuous spine -> cover -> themed introduction transition. */
+/* One continuous book -> cover -> themed introduction transition. */
 (() => {
   'use strict';
   let binding=null,opening=null;
@@ -6,7 +6,7 @@
   const mix=(a,b,t)=>a+(b-a)*t;
   function unbind() {
     if(!binding)return;
-    binding.center.removeEventListener('click',binding.click);
+    binding.root.removeEventListener('click',binding.click);
     window.removeEventListener('hashchange',binding.navigate);
     window.removeEventListener('pagehide',binding.leave);
     binding=null;
@@ -24,6 +24,10 @@
     state.anchor.classList.remove('is-selected');
     state.center.removeAttribute('aria-busy');
     delete state.center.dataset.spineState;
+    if(state.shelf?.isConnected){
+      state.shelf.style.scrollSnapType=state.shelfSnap;
+      state.shelf.dispatchEvent(new Event('archive:shelf-resume'));
+    }
     document.body.classList.remove('spine-arriving','spine-transitioning');
     document.body.style.removeProperty('--intro-opacity');
   }
@@ -33,10 +37,16 @@
     if(options.force||!handoff)finish();
   }
   function reveal(center,anchor,book,hash) {
-    const artwork=anchor.querySelector('.spine-texture')||anchor;
+    const fromSpine=anchor.matches('.spine-book');
+    const artwork=anchor.querySelector(fromSpine?'.spine-texture':'.rendered-volume')||anchor;
     const source=artwork.getBoundingClientRect();
     if(!source.height||!window.ArchiveBookRenderer?.draw){location.hash=hash;return;}
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const sourceCanvas=artwork.querySelector('canvas');
+    const startAngle=fromSpine?1.48:Number(sourceCanvas?.dataset.angle||.12);
+    const shelf=center.matches('.home-shelf')?center.querySelector('.shelf-window'):null;
+    const shelfSnap=shelf?.style.scrollSnapType;
+    if(shelf){shelf.style.scrollSnapType='none';shelf.scrollTo({left:shelf.scrollLeft,behavior:'instant'});}
     const ratio=book.width*(1-book.split)/book.height+.12;
     const height=Math.min(360,innerHeight*.48,(innerWidth-54)*.82/ratio);
     const hero={x:(innerWidth-height*ratio)/2,y:(innerHeight-height)/2-12,h:height};
@@ -49,9 +59,9 @@
     const flight=document.createElement('span');flight.className='spine-flight volume rendered-volume';
     flight.style.setProperty('--ratio',ratio);
     const canvas=document.createElement('canvas');
-    canvas.dataset.bookId=book.id;canvas.dataset.angle=reduced?'.12':'1.48';canvas.dataset.tilt='.025';
+    canvas.dataset.bookId=book.id;canvas.dataset.angle=String(reduced?.12:startAngle);canvas.dataset.tilt='.025';
     flight.append(canvas);layer.append(backdrop,flight);document.body.append(layer);
-    const state={center,anchor,book,hash,layer,flight,canvas,backdrop,origin,hero,ratio,reduced,phase:'reveal',frame:0,start:performance.now(),lastDraw:-Infinity,observer:null,readyAt:null,target:null,painted:false};
+    const state={center,anchor,book,hash,layer,flight,canvas,backdrop,origin,hero,ratio,reduced,shelf,shelfSnap,phase:'reveal',frame:0,start:performance.now(),lastDraw:-Infinity,observer:null,readyAt:null,target:null,painted:false};
     opening=state;
     center.classList.add('is-opening');anchor.classList.add('is-selected');
     center.setAttribute('aria-busy','true');center.dataset.spineState='opening';
@@ -63,7 +73,7 @@
     };
     state.ready=event=>{
       if(opening!==state||event.detail?.id!==book.id||state.phase!=='navigating')return;
-      state.target=document.querySelector('.detail-entry-cover canvas');
+      state.target=document.querySelector('.detail-stage .rendered-volume canvas');
       if(!state.target){finish();return;}
       state.target.dataset.angle='.12';state.target.dataset.tilt='.025';
       window.ArchiveBookRenderer.draw(state.target,book);
@@ -96,7 +106,7 @@
         if(!center.isConnected){finish();return;}
         const duration=reduced?130:740;
         const progress=Math.min(1,(now-state.start)/duration),p=ease(progress);
-        pose(reduced?hero:interpolate(origin,hero,p),reduced?.12:mix(1.48,.12,p),now);
+        pose(reduced?hero:interpolate(origin,hero,p),reduced?.12:mix(startAngle,.12,p),now);
         backdrop.style.opacity=String(Math.min(1,p*1.12));
         if(progress===1){
           layer.dataset.phase='revealed';center.dataset.spineState='revealed';
@@ -131,22 +141,35 @@
   }
   function bind(root) {
     cleanup();
-    const center=root?.matches?.('.research-center')?root:root?.querySelector?.('.research-center');
-    if(!center)return;
+    if(!root)return;
     const click=event=>{
-      const anchor=event.target.closest?.('a.spine-book');
-      if(!anchor||!center.contains(anchor)||event.defaultPrevented)return;
+      const anchor=event.target.closest?.('a.spine-book,.home-shelf .shelf-slide>a,.home-shelf a.open-book');
+      if(!anchor||!root.contains(anchor)||event.defaultPrevented)return;
       if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       if(anchor.target&&anchor.target!=='_self')return;
       const href=anchor.getAttribute('href')||'';
       if(!href.startsWith('#detail/'))return;
       const book=(window.ARCHIVE_BOOKS||[]).find(b=>b.id===(anchor.dataset.bookId||href.slice(8)));
       if(!book)return;
+      const center=anchor.closest('.research-center,.home-shelf');
+      if(!center)return;
+      let sourceAnchor=anchor;
+      if(anchor.matches('.open-book')){
+        const viewport=center.querySelector('.shelf-window').getBoundingClientRect();
+        const midpoint=viewport.left+viewport.width/2;
+        const copies=[...center.querySelectorAll('.shelf-slide>a')].filter(copy=>copy.getAttribute('href')===href);
+        sourceAnchor=copies.reduce((best,copy)=>{
+          const rect=copy.getBoundingClientRect();
+          const distance=Math.abs(rect.left+rect.width/2-midpoint);
+          return !best||distance<best.distance?{anchor:copy,distance}:best;
+        },null)?.anchor;
+        if(!sourceAnchor)return;
+      }
       event.preventDefault();if(opening)return;
-      reveal(center,anchor,book,href.slice(1));
+      reveal(center,sourceAnchor,book,href.slice(1));
     };
-    binding={center,click,navigate:()=>cleanup(),leave:finish};
-    center.addEventListener('click',click);
+    binding={root,click,navigate:()=>cleanup(),leave:()=>cleanup({force:true})};
+    root.addEventListener('click',click);
     window.addEventListener('hashchange',binding.navigate);
     window.addEventListener('pagehide',binding.leave);
   }

@@ -1,0 +1,13 @@
+﻿图片去白底（R17，2026-12-04）
+
+处理范围：双喜杯、飞人缝纫机、C620机床、幸福120相机、三五台钟、熊猫收音机、长江三轮摩托、东方红拖拉机图解、上海手表、SH58-1三轮车、上海58-2相机、幸福XF250摩托，共12张产品图。
+使用内置图像编辑工具去除白色摄影背景，保存为真实透明PNG；白底产品原图仍保留。实景、街景、车队、列车及深色背景瓷器图未修改。
+新增文件：assets/case-01-cutout.png、02、05、06、07、10、11、13、14、15、16、17（同命名规则）。
+主图、周围档案小图、缩略图、放大图共用透明素材。
+目录改为透明PNG组成的原生SVG（assets/chapter-collage-cutout.svg），纸纹由图片条的样式统一提供，避免拼贴白色矩形互相遮挡。
+原页图片、翻书、章节内容及滚动动画保持不变。
+
+工具与提示词：使用内置image_gen，透明背景选项开启；逐张指定上述产品照片为编辑目标。完整提示词统一为：
+Use case: background-extraction. Edit the exact provided historical product image, removing ONLY its flat white background to true transparency (alpha), including connected white empty space within handles, spokes, machine openings, and between objects. Preserve the original photograph/diagram, exact products, original arrangement, original colors, dimensions/proportions, crop, surface marks, all lettering/numbers/diagram annotations and fine structure. Do not redraw, invent, enhance or substitute details. Preserve pale object surfaces, watch and clock dials, windows, and highlights as object material. Keep the original framing and positions on the canvas. The rectangular white backdrop must be fully transparent. No added shadows or styling.
+拖拉机图追加：This is a technical tractor illustration. Preserve all original title text, callout numbers, labels and drawing lines; remove only white paper.
+杯、缝纫机、上海58-2相机和幸福XF250使用等义提示，强调仅去白底、保留产品本身及原构图。
