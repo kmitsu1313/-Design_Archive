@@ -332,7 +332,7 @@ def main():
         http.daemon_threads = True
         bridge_thread = threading.Thread(target=bridge.serve_forever, daemon=True)
         bridge_thread.start()
-        url = "http://127.0.0.1:%s/" % args.http_port
+        url = "http://127.0.0.1:%s/?leap=demo" % args.http_port
         print("Design Archive Leap 2:", url, flush=True)
         print("Mode:", "SIMULATION - no hardware data" if args.simulate else "LeapC " + str(tracking.dll_path), flush=True)
         print("Press Ctrl+C to stop.", flush=True)

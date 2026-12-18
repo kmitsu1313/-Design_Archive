@@ -6,17 +6,93 @@ const ROOT=path.resolve(__dirname,'..'),BASE='http://127.0.0.1:8080';
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 const fingers={open:[true,true,true,true,true],fist:[false,false,false,false,false],index:[false,true,false,false,false]};
 function hand(pose='open',x=0,y=260,id=1){return {id,type:'right',palmPosition:[x,y,0],palmNormal:[0,-1,0],grabStrength:pose==='fist'?1:0,pinchStrength:0,extendedFingers:fingers[pose]};}
-async function setup(options={}){
+async function setup(options={},origin=BASE){
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce',...options}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route(BASE+'/**',async route=>{
+ await page.route(origin+'/**',async route=>{
   const pathname=decodeURIComponent(new URL(route.request().url()).pathname),file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
   try{if(!file.startsWith(ROOT+path.sep))throw Error('outside');await route.fulfill({status:200,contentType:MIME[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});}
   catch{await route.fulfill({status:404,body:'Unavailable fixture'});}
  });
  return {browser,page,errors};
 }
+const CLOUD='https://design-archive-ab5.pages.dev';
+async function portal(page,query=''){
+ await page.goto(CLOUD+'/'+query);
+ const child=page.frame({url:/\/sphere\/index\.html/});
+ assert.ok(child);
+ await child.waitForFunction(()=>window.DRCSphere?.getState().ready);
+ return child;
+}
+test('ordinary Cloudflare visits load no hand controls or local connections',async()=>{
+ const {browser,page,errors}=await setup({},CLOUD),requests=[];
+ try{
+  page.on('request',r=>requests.push(r.url()));
+  page.on('websocket',ws=>requests.push(ws.url()));
+  for(const query of ['','?leap=0','?leap=demo']){
+   const child=await portal(page,query);
+   assert.equal(await child.locator('.leap-dock').count(),0);
+   assert.equal(await child.evaluate(()=>!!window.DRCLeap),false);
+  }
+  assert.deepEqual(requests.filter(url=>/127\.0\.0\.1|localhost|\/hand[.-]/.test(url)),[]);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+test('a missing or unrelated local service leaves controls available after bounded retries',async()=>{
+ const {browser,page,errors}=await setup({},CLOUD);
+ let probes=0,streams=0;
+ try{
+  await page.route('http://127.0.0.1:8766/**',route=>{
+   if(route.request().url().endsWith('/stream'))streams++;
+   if(++probes===1)return route.abort();
+   return route.fulfill({json:{service:'unrelated'},headers:{'Access-Control-Allow-Origin':CLOUD}});
+  });
+  const child=await portal(page,'?leap=1');
+  await child.getByText('打开本地演示').waitFor();
+  await child.waitForFunction(()=>window.DRCLeap?.getState().message.includes('start-leap.cmd'),null,{timeout:12500});
+  assert.equal(probes,4);assert.equal(streams,0);
+  assert.equal(await child.locator('.leap-reticle').isVisible(),false);
+  await child.getByText('模拟体验',{exact:true}).click();
+  await child.waitForFunction(()=>DRCLeap.getState().armed);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+test('Cloudflare portal uses the real loopback status and SSE endpoints, including hot-plug',
+ {skip:!process.env.LEAP_TEST_PYTHON},async()=>{
+ const {spawn}=require('node:child_process');
+ const {once}=require('node:events');
+ const {browser,page,errors}=await setup({},CLOUD);
+ const bridge=spawn(process.env.LEAP_TEST_PYTHON,['-B',path.join(__dirname,'cloudflare_fixture.py')],{stdio:['pipe','pipe','inherit']});
+ const send=hands=>bridge.stdin.write(JSON.stringify(hands)+'\n');
+ try{
+  await Promise.race([once(bridge.stdout,'data'),once(bridge,'exit').then(()=>{throw Error('fixture unavailable on 8766')})]);
+  // Reproduce accepting the local-network prompt in this disposable test context.
+  await page.context().grantPermissions(['local-network-access'],{origin:CLOUD});
+  const requests=[];
+  page.on('request',r=>{if(r.url().startsWith('http://127.0.0.1:8766/'))requests.push(new URL(r.url()).pathname);});
+  const child=await portal(page,'?leap=1');
+  await child.waitForFunction(()=>window.DRCLeap?.getState().message.includes('请检查设备'),null,{timeout:8000});
+  send([]);
+  await child.waitForFunction(()=>DRCLeap.getState().message.includes('未检测到手'));
+  send([hand()]);
+  await child.waitForFunction(()=>DRCLeap.getState().phase==='stationary');
+  send([hand('open',40)]);
+  await child.waitForFunction(()=>DRCLeap.getState().yawRate>0);
+  send(null);
+  await child.waitForFunction(()=>!DRCLeap.getState().armed&&DRCLeap.getState().yawRate===0);
+  send([hand()]);
+  await child.waitForFunction(()=>DRCLeap.getState().phase==='stationary');
+  await child.getByText('停用手势',{exact:true}).click();
+  assert.equal(await child.evaluate(()=>DRCLeap.getState().connection),'disconnected');
+  assert.deepEqual(requests,['/__leap/status','/__leap/stream']);
+  await page.goto('http://127.0.0.1:8766/');
+  const local=page.frame({url:/\/sphere\/index\.html/});
+  await local.waitForFunction(()=>window.DRCLeap?.getState().phase==='stationary',null,{timeout:10000});
+  assert.equal(await local.locator('.leap-dock').count(),1);
+  assert.deepEqual(errors,[]);
+ }finally{bridge.stdin.end();await browser.close();}
+});
 async function wire(page){
  const data={hands:[hand()],seq:0,stale:false,active:true},timers=[];
  await page.routeWebSocket('ws://127.0.0.1:6437/**',route=>{
@@ -26,7 +102,7 @@ async function wire(page){
  return {data,stop:()=>timers.forEach(clearInterval)};
 }
 async function start(page){
- await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>window.DRCSphere?.getState().ready);
+ await page.goto(BASE+'/sphere/index.html?leap=demo');await page.waitForFunction(()=>window.DRCLeap&&window.DRCSphere?.getState().ready);
  await page.getByRole('button',{name:'连接设备',exact:true}).click();await page.waitForFunction(()=>DRCLeap.getState().phase==='stationary');
 }
 async function pose(page,data,value){const current=data.hands[0]||hand();data.hands=[{...current,grabStrength:value==='fist'?1:0,extendedFingers:fingers[value]}];await page.waitForTimeout(330);}
@@ -201,7 +277,7 @@ test('a hand leaving the field decelerates to a very slow idle; a stationary rea
 test('simulator uses the new gestures; mouse navigation remains usable with hand control disabled',async()=>{
  const {browser,page,errors}=await setup();
  try{
-  await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>DRCSphere?.getState().ready);
+  await page.goto(BASE+'/sphere/index.html?leap=demo');await page.waitForFunction(()=>DRCSphere?.getState().ready);
   await page.getByRole('button',{name:'模拟体验',exact:true}).click();await page.waitForFunction(()=>DRCLeap.getState().armed&&DRCLeap.getState().target);
   assert.equal(await page.evaluate(()=>DRCLeap.getState().simulation),true);
   await page.getByRole('button',{name:'握拳',exact:true}).click();await page.waitForFunction(()=>DRCSphere.getState().mode==='category'&&DRCSphere.getState().ready);
@@ -253,7 +329,7 @@ test('monitor and homepage load one SSE controller with current gesture telemetr
 test('the original opening and category animation finish before gesture commands apply',async()=>{
  const {browser,page,errors}=await setup({reducedMotion:'no-preference'}),{data,stop}=await wire(page);
  try{
-  await page.goto(BASE+'/sphere/index.html');await page.waitForFunction(()=>window.DRCSphere);
+  await page.goto(BASE+'/sphere/index.html?leap=demo');await page.waitForFunction(()=>window.DRCLeap);
   assert.equal(await page.evaluate(()=>DRCSphere.getState().mode),'intro');
   assert.equal(await page.evaluate(()=>DRCSphere.confirm(0)),false);
   await page.getByRole('button',{name:'连接设备',exact:true}).click();data.hands=[hand('fist')];await page.waitForTimeout(400);

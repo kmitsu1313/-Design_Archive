@@ -21,7 +21,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import leapc
 
-UPSTREAM = "https://kmitsu1313.github.io/-Design_Archive"
+UPSTREAM = "https://design-archive-ab5.pages.dev"
+DEMO_URL = UPSTREAM + "/?leap=1"
+DEMO_ROUTES = ("/__leap/status", "/__leap/stream")
 PORT = 8766
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LeapPortalBridge/1.0"
 
@@ -297,7 +299,37 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def allowed_request(self):
+        # Only the production page may read the two device endpoints cross-origin.
+        host = self.headers.get("Host")
+        port = self.server.server_port
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return False
+        origin = self.headers.get("Origin")
+        if origin is None or origin == "http://" + host:
+            return True
+        return origin == UPSTREAM and self.path in DEMO_ROUTES
+
+    def demo_headers(self):
+        if self.headers.get("Origin") == UPSTREAM and self.path in DEMO_ROUTES:
+            self.send_header("Access-Control-Allow-Origin", UPSTREAM)
+            self.send_header("Vary", "Origin")
+
+    def do_OPTIONS(self):
+        if (not self.allowed_request() or self.path not in DEMO_ROUTES
+                or self.headers.get("Origin") != UPSTREAM
+                or self.headers.get("Access-Control-Request-Method") != "GET"):
+            return self.send_error(403)
+        self.send_response(204)
+        self.demo_headers()
+        self.send_header("Access-Control-Allow-Methods", "GET")
+        if self.headers.get("Access-Control-Request-Private-Network") == "true":
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.end_headers()
+
     def do_GET(self):
+        if not self.allowed_request():
+            return self.send_error(403)
         route = self.path.split("?")[0]
         if route == "/__leap/stream":
             return self.serve_stream()
@@ -315,8 +347,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.serve_proxy()
 
     def do_POST(self):
-        origin = self.headers.get("Origin")
-        if origin and urlsplit(origin).netloc != self.headers.get("Host"):
+        if not self.allowed_request():
             return self.send_error(403)
         if self.path != "/__leap/telemetry":
             return self.send_error(404)
@@ -334,6 +365,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_bytes(self, status, content_type, body, cache_control):
         self.send_response(status)
+        self.demo_headers()
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache_control)
@@ -347,11 +379,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_bytes(200, "application/javascript; charset=utf-8", body, "no-store")
 
     def serve_status(self):
-        body = json.dumps(snapshot(), ensure_ascii=False).encode("utf-8")
+        data = snapshot()
+        if self.headers.get("Origin") == UPSTREAM:
+            data = {"service": "design-archive-leap", "version": 1,
+                    "device": {key: data["device"][key] for key in ("connected", "tracking", "present")}}
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_bytes(200, "application/json; charset=utf-8", body, "no-store")
 
     def serve_stream(self):
         self.send_response(200)
+        self.demo_headers()
+        remote = self.headers.get("Origin") == UPSTREAM
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "close")
@@ -362,8 +400,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             while not STOP.is_set():
                 state = snapshot()
-                device = state["device"]
                 payload = stream_packet(state)
+                if remote:
+                    # The web controls need palm and pose data, not the dashboard skeleton or local paths.
+                    payload["error"] = "请检查追踪软件和设备连接" if payload["error"] else None
+                    for hand in payload["hands"]:
+                        hand.pop("fingers", None)
                 self.wfile.write(
                     b"data: " + json.dumps(payload, allow_nan=False).encode("utf-8") + b"\n\n"
                 )
@@ -419,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
             message = (
                 "<h1>桥接服务取不到页面</h1>"
                 "<p>%s</p>"
-                "<p>请确认电脑能访问 kmitsu1313.github.io，然后刷新。</p>"
+                "<p>请确认电脑能访问 design-archive-ab5.pages.dev，然后刷新。</p>"
             ) % error
             return self.send_bytes(
                 502, "text/html; charset=utf-8", message.encode("utf-8"), "no-store"
@@ -451,6 +493,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--local", action="store_true", help="Open the local dashboard instead of Cloudflare")
     parser.add_argument("--simulate", action="store_true")
     parser.add_argument("--status-file", help="Optional diagnostic checkpoint; no hand joints or imagery are saved")
     args = parser.parse_args()
@@ -459,7 +502,8 @@ def main():
         threading.Thread(target=device_loop, daemon=True).start()
     threading.Thread(target=site_loop, daemon=True).start()
 
-    url = "http://127.0.0.1:%d/__leap/dashboard" % PORT
+    dashboard = "http://127.0.0.1:%d/__leap/dashboard" % PORT
+    url = dashboard if args.local or args.simulate or PORT != 8766 else DEMO_URL
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError as error:
@@ -470,7 +514,10 @@ def main():
     print("Leap 2 → 馆藏手势服务已监听 127.0.0.1:%d" % PORT, flush=True)
     print("  首页   http://127.0.0.1:%d/" % PORT, flush=True)
     print("  状态   http://127.0.0.1:%d/__leap/status" % PORT, flush=True)
-    print("  监控台 " + url, flush=True)
+    if url == DEMO_URL:
+        print("  正式站 " + DEMO_URL, flush=True)
+        print("如浏览器询问，请允许正式站访问本地网络。无法连接时请打开下方本地首页。", flush=True)
+    print("  监控台 " + dashboard, flush=True)
     print("请保持本窗口打开；按 Ctrl+C 结束。", flush=True)
     if args.status_file:
         threading.Thread(target=diagnostic_loop, args=(args.status_file,), daemon=True).start()

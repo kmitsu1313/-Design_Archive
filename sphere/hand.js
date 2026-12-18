@@ -18,6 +18,11 @@
     '<div class="leap-actions"><button data-pose="open" aria-pressed="true">五指张开</button><button data-pose="fist" aria-pressed="false">握拳</button><button data-pose="index" aria-pressed="false">伸出食指</button></div></div>'
   ].join('');document.body.append(dock);
   const status=dock.querySelector('.leap-status'),connectButton=dock.querySelector('[data-leap="connect"]'),demoButton=dock.querySelector('[data-leap="demo"]');
+  const fallback=document.createElement('a');
+  fallback.href='http://127.0.0.1:8766/';
+  fallback.target='_blank';fallback.rel='noopener noreferrer';fallback.hidden=true;
+  fallback.textContent='打开本地演示';
+  if(config.status)dock.append(fallback);
   const demoPanel=dock.querySelector('.leap-demo'),pad=dock.querySelector('.leap-pad'),sensitivity=dock.querySelector('input[type="range"]');
   const steering=dock.querySelector('.leap-steering'),dot=steering.querySelector('i'),readout=steering.querySelector('.leap-readout'),centerButton=steering.querySelector('button');
   const mount=dock.querySelector('.leap-mount'),axisChoice=mount.querySelector('select'),calibrate=mount.querySelector('button');
@@ -46,14 +51,14 @@
   document.body.append(reticle,targetLabel,lens);
   const originals=Array.from(document.querySelectorAll('#field > .tile')),copies=new Map();
   let lensCategory=null;
-  let transport=null,wantConnection=false,retryTimer=null,retries=0,connection='disconnected',simulation=false;
+  let transport=null,probe=null,wantConnection=false,retryTimer=null,retries=0,connection='disconnected',simulation=false;
   let lastReceived=0,lastFrameId=null,lastNewFrame=0,streamActive=false,output={present:false,armed:false,gesture:'unknown',cursor:[.5,.5]};
   let message='未连接',errorMessage='',lastAction=null,feedback='',feedbackUntil=0,target=null,focusId=null;
   let demoPose='open',demoPosition=[0,260,0],manualDemoUntil=0;
   let lastRender=performance.now(),frameCount=0,fps=0,fpsStart=performance.now(),lastTelemetry=0,posting=false;
   let appliedRates=[0,0],lossRates=[0,0],lossAt=null,previousPresent=false,panRate=[0,0];
 
-  function active(){return simulation||wantConnection;}
+  function active(){return simulation||wantConnection&&streamActive;}
   function view(){return sphere.viewport?sphere.viewport():{left:0,top:0,width:innerWidth,height:innerHeight};}
   function context(){
     const state=sphere.getState();
@@ -95,7 +100,10 @@
   }
   function accept(frame,now=performance.now()){
     lastReceived=now;errorMessage=typeof frame.error==='string'?frame.error:'';
-    if(frame.trackingActive===false){streamActive=false;lastFrameId=null;clearInput();return;}
+    if(frame.trackingActive===false){
+      if(streamActive)clearInput();
+      streamActive=false;lastFrameId=null;return;
+    }
     streamActive=true;
     if(frame.id!==undefined){
       if(frame.id!==lastFrameId){lastFrameId=frame.id;lastNewFrame=now;}
@@ -112,27 +120,62 @@
     for(const action of output.actions)execute(action,now);
   }
   function disconnect(){
+    probe?.abort();probe=null;fallback.hidden=true;
     wantConnection=false;clearTimeout(retryTimer);retries=0;const old=transport;transport=null;old?.close();
     connection='disconnected';streamActive=false;connectButton.textContent='连接设备';clearInput();sphere.setGestureEnabled(false);errorMessage='';setMessage('未连接');
   }
-  function connect(){
+  function retryConnection(){
+    if(!wantConnection)return;
+    if(config.status){
+      fallback.hidden=false;
+      if(retries>=3){
+        disconnect();fallback.hidden=false;
+        setMessage('请运行 start-leap.cmd，允许访问本地网络后重试');
+        return;
+      }
+    }
+    setMessage('本地服务未连接，正在重试');
+    retryTimer=setTimeout(connect,Math.min(1000*2**retries++,5000));
+  }
+  async function connect(){
+    if(transport||probe)return;
     if(simulation)stopDemo();
     wantConnection=true;clearTimeout(retryTimer);clearInput();errorMessage='';connection='connecting';connectButton.textContent='停用手势';setMessage('正在连接本地服务');
+    if(config.status){
+      const request=new AbortController();
+      probe=request;
+      const timeout=setTimeout(()=>request.abort(),12000);
+      try{
+        const response=await fetch(config.status,{cache:'no-store',credentials:'omit',redirect:'error',signal:request.signal});
+        const data=response.ok&&await response.json();
+        if(probe!==request)return;
+        if(data.service!=='design-archive-leap'||data.version!==1||!data.device)throw Error('Unknown bridge');
+        setMessage(data.device.tracking?'正在接收手势':'服务已连接，请检查设备和追踪软件');
+      }catch{
+        if(probe===request){connection='disconnected';retryConnection();}
+        return;
+      }finally{
+        clearTimeout(timeout);
+        if(probe===request)probe=null;
+      }
+    }
     const sse=Boolean(config.stream);let current;
     try{current=sse?new EventSource(config.stream):new WebSocket('ws://127.0.0.1:6437/v6.json');}
     catch{disconnect();setMessage('请先运行 start-leap.cmd');return;}
     transport=current;
     current.addEventListener('open',()=>{
-      if(transport!==current)return;connection='connected';retries=0;lastReceived=performance.now();lastFrameId=null;lastNewFrame=lastReceived;setMessage('已连接，等待手部');
+      if(transport!==current)return;connection='connected';lastReceived=performance.now();lastFrameId=null;lastNewFrame=lastReceived;setMessage('已连接，等待手部');
     });
     current.addEventListener('message',event=>{
       if(transport!==current||simulation)return;
-      try{const frame=JSON.parse(event.data);if(Array.isArray(frame.hands))accept(frame);}catch{/* Incomplete packets expire through the same timeout. */}
+      try{
+        const frame=JSON.parse(event.data);
+        if(Array.isArray(frame.hands)){fallback.hidden=true;retries=0;accept(frame);}
+      }catch{/* Incomplete packets expire through the same timeout. */}
     });
     const lost=()=>{
       if(transport!==current)return;transport=null;current.close();clearInput();streamActive=false;connection='disconnected';
-      setMessage('连接断开，已停止控制；检查启动窗口');
-      if(wantConnection)retryTimer=setTimeout(connect,Math.min(500*2**retries++,5000));
+      retryConnection();
     };
     current.addEventListener('error',lost);if(!sse)current.addEventListener('close',lost);
   }
@@ -147,7 +190,7 @@
     if(!state.visible||state.searchOpen)return '当前页面暂停手势';
     if(!state.ready)return '正在展开 / 恢复馆藏';
     if(errorMessage)return errorMessage;
-    if(!streamActive&&!simulation)return '等待设备追踪数据';
+    if(!streamActive&&!simulation)return '服务已连接，请检查设备和追踪软件';
     if(input.calibration)return '校准中 · 球体暂停';
     if(!output.present)return state.mode==='sphere'?'未检测到手，球体缓慢待机':'未检测到手，保留浏览位置';
     if(output.phase==='centering')return '张手停稳，正在设置中心';
