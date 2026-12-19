@@ -67,11 +67,14 @@
   function introduction() {
     const ids=['hongqi','wendao','concept','industry','shanghai','museum','informing','science','research','nation'];
     const heights=[77,86,64,78,96,72,88,100,80,84];
-    const tilts=[2,2,0,0,0,0,0,0,-6,-5];
+    // Match the desktop introduction. Only the shared height of converging spines needs clearance.
+    const angles=[2,2,0,0,0,0,0,0,-6,-5].map(tilt=>tilt*.45);
+    const slopes=angles.map(angle=>Math.tan(angle*Math.PI/180));
     const rows=[['机构','华东师范大学设计学院<br>中国近现代设计文献中心<br><span lang="en">Modern Chinese Design Archives</span>'],['研究视野','以设计文献为线索，连接器物、图像与社会生活，理解中国近现代设计的历史经验。'],['文献与实践','从工业产品、广告与宣传画到造型手稿，让出版、研究与展示形成持续的对话。'],['数字阅览','以数字化整理和多模态交互，为文献建立新的阅读入口，在材料之间发现关联。']];
     return `<section class="research-center" aria-labelledby="center-title"><div class="center-introduction"><header class="center-heading"><h2 id="center-title">关于文献中心</h2><span lang="en">ABOUT MCDA</span></header><dl class="center-rows">${rows.map(([label,copy])=>`<div class="intro-row" data-intro-reveal><dt>${label}</dt><dd>${copy}</dd></div>`).join('')}</dl></div><div class="spine-scene"><div class="spine-group" aria-label="轻触书脊，打开图书">${ids.map((id,i)=>{
       const b=books.find(b=>b.id===id),w=b.width*b.split;
-      return `<a href="#detail/${id}" class="spine-book" data-book-id="${id}" style="--spine-height:${heights[i]}%;--spine-ratio:${w/b.height};--lean:${tilts[i]}deg" aria-label="翻开 ${esc(b.title)}"><span class="spine-texture"><svg viewBox="0 0 ${w} ${b.height}" preserveAspectRatio="none" aria-hidden="true"><image href="../library/assets/books/thumbs/book-${b.cover}.webp" width="${b.width}" height="${b.height}"/></svg></span></a>`;
+      const clearance=i===0?0:Math.min(heights[i-1],heights[i])*Math.max(0,slopes[i-1]-slopes[i]);
+      return `<a href="#detail/${id}" class="spine-book" data-book-id="${id}" style="--spine-height:${heights[i]}%;--spine-ratio:${w/b.height};--lean:${angles[i]}deg;--spine-clearance:${clearance}cqh" aria-label="翻开 ${esc(b.title)}"><span class="spine-texture"><svg viewBox="0 0 ${w} ${b.height}" preserveAspectRatio="none" aria-hidden="true"><image href="../library/assets/books/thumbs/book-${b.cover}.webp" width="${b.width}" height="${b.height}"/></svg></span></a>`;
     }).join('')}</div><p class="spine-hint"><span aria-hidden="true">＋</span>轻触书脊，翻开一本书</p></div></section>`;
   }
   function bindIntroduction() {

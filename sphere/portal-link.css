@@ -38,6 +38,27 @@
   .sphere-brand .mcda-logo{-webkit-mask-position:left center;mask-position:left center;-webkit-mask-size:auto 100%;mask-size:auto 100%}
 }
 
+/* Keep the full sphere viewport for dragging, with an opaque header above the tiles. */
+@media(max-width:760px){
+  body{--mobile-header:80px}
+  body::before{
+    content:"";position:fixed;inset:0 0 auto;height:var(--mobile-header);
+    box-sizing:border-box;background:#fff;border-bottom:1px solid #e4e5e0;z-index:21999;
+  }
+  body > .invert-ui{color:#303330;mix-blend-mode:normal}
+  body > .sphere-brand{top:calc(var(--mobile-header) / 2)}
+  body > .drc-navigation.invert-ui{top:calc(var(--mobile-header) / 2 - 20px)!important;color:#303330}
+}
+@media(min-width:620px) and (max-width:760px){
+  body{--mobile-header:90px}
+}
+@media(max-width:600px){
+  .drc-navigation .category-strip{
+    top:60px;background:#fff;border-radius:0 0 8px 8px;
+    box-shadow:0 3px 6px #0001;
+  }
+}
+
 /* 全站隐藏滚动条：保留滚动能力，仅隐藏滚动条视觉，避免破坏排版 */
 html{scrollbar-width:none}
 ::-webkit-scrollbar{width:0!important;height:0!important}
