@@ -93,6 +93,76 @@ test('hovering the planet during a theme change keeps its icon in sync with the 
   } finally { await browser.close(); }
 });
 
+test('touch controls and the open collection menu change colour with their page', async () => {
+  const {browser, page, errors} = await setup({
+    viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'no-preference'
+  });
+  try {
+    async function checkSwitch(paints) {
+      const toggle = page.locator('.theme-toggle');
+      await toggle.evaluate((button, paints) => {
+        const read = () => paints.map(([selector, property]) => getComputedStyle(document.querySelector(selector))[property]);
+        window.beforeSwitch = read();
+        button.addEventListener('click', () => { window.firstFrame = read(); }, {once:true});
+      }, paints);
+      await toggle.tap();
+      const [before, first] = await page.evaluate(() => [window.beforeSwitch, window.firstFrame]);
+      assert.deepEqual(first, before);
+      await page.waitForFunction(() => !document.documentElement.classList.contains('theme-changing'));
+      for (const [index, [selector, property]] of paints.entries()) {
+        const after = await page.locator(selector).first().evaluate((el, key) => getComputedStyle(el)[key], property);
+        assert.notEqual(after, before[index], selector + ' ' + property);
+      }
+    }
+    await page.goto(BASE + '/sphere/index.html');
+    await page.locator('[data-action="collection"]').tap();
+    await page.locator('[data-category="documents"]').waitFor();
+    await checkSwitch([['.category-strip', 'backgroundColor'], ['[data-category="documents"]', 'color']]);
+    assert.equal(await page.locator('[data-action="collection"] .nav-label').evaluate(el => getComputedStyle(el).opacity), '0');
+    await page.goto(BASE + '/library/index.html#library');
+    await page.locator('.library-view-switch').waitFor();
+    await checkSwitch([
+      ['.sphere-link', 'color'], ['.search-form', 'backgroundColor'], ['.chip[aria-pressed="true"]', 'color'],
+      ['.library-view-switch button[aria-pressed="true"]', 'backgroundColor'], ['.card-art', 'backgroundColor'],
+      ['.sort select', 'color']
+    ]);
+    await page.locator('[data-view="timeline"]').tap();
+    await checkSwitch([['.timeline-years button', 'color'], ['.timeline-rule', 'backgroundColor']]);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('passing over documents during the desktop theme fade defers image contrast and brief tooltips', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE + '/sphere/index.html');
+    await page.waitForFunction(() => window.DRCSphere?.getState().ready);
+    // Skip the sphere introduction, then use normal theme and hover motion.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.locator('[data-action="collection"]').click();
+    const documents = page.locator('[data-category="documents"]');
+    await documents.hover({trial:true});
+    const point = await page.evaluate(() => DRCSphere.targets().find(({type, x, y}) =>
+      type === 'documents' && y > 150 && document.elementFromPoint(x, y)?.closest('.tile.paper')
+    ));
+    assert.ok(point);
+    await page.locator('.theme-toggle').click();
+    await documents.hover();
+    const delay = await documents.locator('.nav-label').evaluate(el => parseFloat(getComputedStyle(el).transitionDelay));
+    assert.ok(delay > 0);
+    await page.mouse.move(point.x, point.y);
+    const photo = page.locator('.tile.paper:hover img').first();
+    assert.equal(await photo.evaluate(el => getComputedStyle(el).filter), 'none');
+    await page.waitForFunction(() => {
+      const photo = document.querySelector('.tile.paper:hover img');
+      return photo && getComputedStyle(photo).filter.startsWith('contrast(');
+    }, null, {timeout:2500});
+    await documents.click();
+    await page.waitForFunction(() => DRCSphere.getState().category === 'documents');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('theme persists across reload and follows the sphere, About and shelf without changing selection', async () => {
   const {browser, page, errors} = await setup();
   try {

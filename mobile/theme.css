@@ -14,11 +14,30 @@
 }
 
 body:not(.book-color-mode) { background-color: var(--paper); }
-:root.theme-changing :is(.bottom-nav, .research-center, .book-color-mode #main, .shelf-caption h2,
-  .home-heading h1, .home-heading h1 span, .bottom-nav a, .center-heading h2, .intro-row dt, .intro-row dd,
-  .detail-top, .detail-stage, .button, .home-shelf .open-book, .shelf-pagination > button) {
+@media (hover:none) {
+  .site-header .icon-button:hover { background: none; }
+}
+/* Animate explicit colours at their source. Child icons and labels inherit the current frame. */
+:root.theme-changing :is(.bottom-nav, .research-center, .book-color-mode #main, .detail-top, .button,
+  .home-shelf .open-book, .chip[aria-pressed="true"], .library-view-switch button, .desk-count,
+  .expand, .saved-bar) {
   transition: var(--theme-colors);
 }
+:root.theme-changing :is(.bottom-nav a, .eyebrow, .tiny, .home-heading h1, .home-heading h1 span,
+  .shelf-caption h2, .shelf-caption p, .shelf-pagination > button, .center-heading h2, .center-heading > span,
+  .archive-footer, .search-form svg, .search-form input, .search-form button, .catalog-toolbar p, .sort select,
+  .timeline-years button, .timeline-caption p, .timeline-controls > span, .text-link, .book-card p,
+  .catalog-number, .catalog-list-year, .catalog-list-copy > span:last-child, .catalog-list svg, .empty p,
+  .author, .subtitle, .meta dt, .detail-model-hint, .saved-bar a, .desk-intro, .desk-info p, .remove, .section-note) {
+  transition: var(--theme-ink);
+}
+:root.theme-changing :is(.skip, .search-form, .card-art, .detail-stage, .timeline-rule, .shelf-dots i),
+:root.theme-changing .timeline-rule::after,
+:root.theme-changing .timeline-years button::after { transition: var(--theme-surface); }
+:root.theme-changing :is(.home-shelf, .chip:not([aria-pressed="true"]), .library-view-switch,
+  .catalog-toolbar, .timeline-years, .catalog-list li, .detail-title, .meta, .detail-section h2,
+  .detail-section details, .contents p, .quote, .desk-item) { transition: var(--theme-rule); }
+:root.theme-changing .spine-hint > span { transition: var(--theme-ink); }
 :root[data-theme="dark"] {
   --paper: var(--ui-page);
   --ink: var(--ui-text);
@@ -29,12 +48,13 @@ body:not(.book-color-mode) { background-color: var(--paper); }
 :root[data-theme="dark"] :is(.site-header, .bottom-nav) { background: rgb(17 18 20 / 96%); }
 /* Keep the same mask on both sides of a switch so the logo fades with the ink. */
 .site-header .brand {
-  background: var(--book-ink, #1c1c1c);
+  background: #1c1c1c;
   -webkit-mask-image: url("../library/assets/mcda-logo.svg");
   mask-image: url("../library/assets/mcda-logo.svg");
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
+.book-color-mode .site-header .brand { background: var(--book-ink); }
 :root[data-theme="dark"] .site-header .brand { background: var(--ui-text); }
 :root.theme-changing .site-header .brand { transition: background-color var(--theme-ink-timing); }
 @media (min-width: 360px) {

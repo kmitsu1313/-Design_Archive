@@ -70,24 +70,27 @@
 :root.theme-changing {
   /* Cross the low-contrast midpoint quickly, in step with the background. */
   --theme-ink-timing: var(--theme-duration) cubic-bezier(.85,0,.15,1);
-  --theme-colors: background-color var(--theme-duration) ease-in-out,
-    color var(--theme-ink-timing), border-color var(--theme-duration) ease-in-out;
+  --theme-ink: color var(--theme-ink-timing);
+  --theme-surface: background-color var(--theme-duration) ease-in-out;
+  --theme-rule: border-color var(--theme-duration) ease-in-out;
+  --theme-colors: var(--theme-surface), var(--theme-ink), var(--theme-rule);
 }
 :root.theme-changing,
 :root.theme-changing body,
 :root.theme-changing :is(.drc-navigation, .layout-picker, #hongqi-reader-overlay),
-:root.theme-changing .theme-toggle:not(.drc-navigation > button) {
+:root.theme-changing .theme-toggle:not(.drc-navigation > button, .site-header > button, .hk-topline > button) {
   transition: var(--theme-colors);
 }
 /* Inherit the bar's animated color. A second transition on a button restarts on hover. */
 :is(.drc-navigation, .layout-picker) > button { transition: none; }
 /* Ignore brief passes across adjacent controls on the way out of the theme toggle. */
-:root.theme-changing .drc-navigation > button:hover:not(:focus-visible) .nav-label {
+:root.theme-changing .drc-navigation button:hover:not(:focus-visible) .nav-label {
   transition-delay: .1s;
 }
 :root.theme-changing .site-header {
   transition: opacity .5s, var(--theme-colors);
 }
+:root.theme-changing input::placeholder { transition: var(--theme-ink); }
 :root[data-theme="dark"] .theme-toggle svg { transform: rotate(180deg); }
 
 /* Both navigation bars use the same anchor. Keep four separate hit areas on narrow screens. */

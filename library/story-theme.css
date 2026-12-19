@@ -66,6 +66,15 @@
 }
 
 /* Mobile story layouts */
+:root.theme-changing :is(nav[data-theme-tools], #hq-mobile, #hqm-progress, #mobile-story, #mobile-story output,
+  #mobile-story button, #mobile-story section, .hqm-scene.hqm-spread) {
+  transition: var(--theme-colors);
+}
+:root.theme-changing :is(.archive-return10, nav[data-theme-tools] > a, #contents, #progress, .source, #next,
+  .hqm-head h1, .hqm-head p, .hqm-prog-year, .hqm-year, .hqm-scene figcaption, .hqm-tip,
+  #mobile-story h1, #mobile-story h2, #mobile-story figcaption, #mobile-story small) {
+  transition: var(--theme-ink), var(--theme-rule);
+}
 :root[data-theme="dark"] :is(#hq-mobile, #mobile-story, #mobile-story output, .hqm-scene.hqm-spread) {
   background: var(--ui-page);
   color: var(--ui-copy);

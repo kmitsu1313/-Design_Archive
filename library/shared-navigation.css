@@ -4,8 +4,11 @@
 .drc-navigation svg,.layout-picker svg{width:28px;height:28px;display:block}.category-strip{display:flex;gap:16px;max-width:0;opacity:0;visibility:hidden;overflow:visible;pointer-events:none;transition:max-width .5s cubic-bezier(.22,1,.36,1),opacity .3s,visibility .5s}
 .category-strip button{opacity:0;transform:translateX(20px);transition:opacity .35s,transform .5s cubic-bezier(.22,1,.36,1);transition-delay:calc((3 - var(--i))*45ms)}
 .collection-open .category-strip{max-width:224px;opacity:1;visibility:visible;pointer-events:auto}.collection-open .category-strip button{opacity:1;transform:translateX(0)}
-.nav-label{position:absolute;top:45px;left:50%;transform:translate(-50%,-4px);font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;line-height:1.4}.nav-label:before{content:'';position:absolute;width:23px;height:1px;background:currentColor;top:-7px;left:50%;transform:translateX(-50%)}
-.drc-navigation button:hover .nav-label,.drc-navigation button:focus-visible .nav-label,.layout-picker button:hover .nav-label{opacity:1;transform:translate(-50%,0)}
+.nav-label{position:absolute;top:45px;left:50%;transform:translate(-50%,-4px);font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s,var(--theme-surface,background-color 0s);line-height:1.4}.nav-label:before{content:'';position:absolute;width:23px;height:1px;background:currentColor;top:-7px;left:50%;transform:translateX(-50%)}
+@media (hover:hover) {
+  .drc-navigation button:hover .nav-label,.layout-picker button:hover .nav-label{opacity:1;transform:translate(-50%,0)}
+}
+.drc-navigation button:focus-visible .nav-label{opacity:1;transform:translate(-50%,0)}
 .layout-picker{display:flex;align-items:center;gap:12px;margin-left:26px;margin-right:auto;color:#50565a}.layout-options{display:flex;gap:12px;max-width:0;opacity:0;visibility:hidden;transform:translateX(-10px);transition:max-width .45s,opacity .3s,transform .4s,visibility .4s}
 .layout-picker:hover .layout-options,.layout-picker:focus-within .layout-options{max-width:220px;opacity:1;visibility:visible;transform:translateX(0)}.layout-options button{color:#aaa}.layout-options button.selected{color:#50565a}.layout-options button.selected:after{content:'';position:absolute;bottom:0;width:22px;height:1px;background:currentColor}
 .site-header>.library-toolbar7{display:none!important}.shelf-actions7>a{background:#222!important;color:white!important;border:1px solid #222!important;transition:background .25s,color .25s}.shelf-actions7>a:hover{background:transparent!important;color:#50565a!important}
