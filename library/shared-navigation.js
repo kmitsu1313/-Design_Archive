@@ -51,7 +51,7 @@ window.addEventListener('popstate', () => {
 window.openCenterIntroduction=function(fromSphere=false){
  returnToSphere=fromSphere;introductionTrigger=document.activeElement;
  let panel=document.querySelector('#center-introduction');
- if(!panel){panel=document.createElement('dialog');panel.id='center-introduction';panel.setAttribute('aria-label','关于研究中心');panel.innerHTML='<button class="introduction-close" type="button" aria-label="关闭介绍">×</button><div class="introduction-scroll">'+introductionMarkup()+document.querySelector('footer').innerHTML+'</div>';document.body.append(panel);
+ if(!panel){panel=document.createElement('dialog');panel.id='center-introduction';panel.setAttribute('aria-label','关于文献中心');panel.innerHTML='<button class="introduction-close" type="button" aria-label="关闭介绍">×</button><div class="introduction-scroll">'+introductionMarkup()+document.querySelector('footer').innerHTML+'</div>';document.body.append(panel);
  // Only converging edges need extra room, up to the shorter spine's top.
  let previousSpine;
  const spines = panel.querySelectorAll('.sculpture-book7');
@@ -163,7 +163,7 @@ libraryRuntime.onBind(function bindNavigation() {
    const back = document.querySelector('.detail-top7 a[href="#home"]');
    if (back) {
      back.href = '#' + centerVisit.origin;
-     back.textContent = '← 返回关于研究中心';
+     back.textContent = '← 返回关于文献中心';
      back.onclick = event => { event.preventDefault(); history.back(); };
    }
  } else if (centerVisit) {

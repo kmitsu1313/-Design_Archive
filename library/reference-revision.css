@@ -1,6 +1,6 @@
 /* Requested reference adjustments, scoped to the brand and library. */
 .site-header .brand7 {display:flex;align-items:center;flex-shrink:0;line-height:0}
-.site-header .brand7 .drc-logo24 {display:block;width:clamp(253px,16.33vw,356.5px);height:auto;aspect-ratio:1710 / 210;background:transparent}
+.site-header .brand7 .mcda-logo {display:block;width:clamp(253px,16.33vw,356.5px);height:auto;aspect-ratio:1710 / 210;background:currentColor;-webkit-mask:url("assets/mcda-logo.svg") center/contain no-repeat;mask:url("assets/mcda-logo.svg") center/contain no-repeat}
 .site-header .library-toolbar7 {position:static;height:auto;padding:0;margin:0 auto 0 38px;border:0;background:transparent!important;backdrop-filter:none;gap:14px}
 .site-header .library-toolbar7 button {display:grid;place-items:center;width:44px;height:44px;padding:8px;border:1px solid transparent;border-radius:7px;background:transparent;color:#454545}
 .site-header .library-toolbar7 button.active {border-color:#bdbdbd}
@@ -36,7 +36,7 @@ body.library-reference23 #orbit-info8 {right:1%;bottom:5%;width:240px}
 body.library-reference23 .orbit-controls8 {left:30%;right:25%;bottom:3%}
 @media(min-width:1600px){body.library-reference23 #orbit-info8{width:280px}}
 @media(max-width:800px){
- .site-header .brand7 .drc-logo24{width:207px}
+ .site-header .brand7 .mcda-logo{width:207px}
  .site-header .library-toolbar7{margin-left:18px;gap:4px}
  .site-header .library-toolbar7 button{width:32px;height:36px;padding:5px}
  .site-header nav{gap:18px}
@@ -44,7 +44,7 @@ body.library-reference23 .orbit-controls8 {left:30%;right:25%;bottom:3%}
 }
 @media(max-width:600px){
  body.library-reference23 .site-header{flex-wrap:wrap;height:130px!important;justify-content:space-between}
- .site-header .brand7 .drc-logo24{width:195.5px}
+ .site-header .brand7 .mcda-logo{width:195.5px}
  .site-header .library-toolbar7{margin:0}
  body.library-reference23 .site-header nav{width:100%;justify-content:flex-end}
  body.library-reference23 .orbit8{height:calc(100svh - 130px)}

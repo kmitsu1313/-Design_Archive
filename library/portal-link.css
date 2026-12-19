@@ -2,7 +2,7 @@
 /* 手机竖屏：头部一行装不下 logo + 三个导航 + 检索 + 返回，整体收窄避免右侧溢出 */
 @media(max-width:600px){
   .site-header{padding:0 4%!important}
-  .site-header .brand7 .drc-logo24{width:132px}
+  .site-header .brand7 .mcda-logo{width:132px}
   .site-header nav{gap:10px;font-size:12.5px}
   .site-header nav a{white-space:nowrap}
   .site-header .search-trigger7{width:30px;padding:0;background:transparent}

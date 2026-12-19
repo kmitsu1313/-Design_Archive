@@ -1,4 +1,4 @@
-// ECNU & CDDC — editorial prototype edition.
+// ECNU & MCDA — editorial prototype edition.
 const palette7=[['#ede8df','#232823'],['#242936','#f0ede4'],['#f1ede2','#262821'],['#cbd9d3','#202e29'],['#843e30','#fff2df'],['#c1cdd0','#233035'],['#183544','#f3f0e7'],['#e8e5ec','#302c38'],['#e2c5cc','#38242b'],['#dfc89f','#382d20'],['#792c28','#fff1df']];
 const metadata7=[
 ['沈榆','2024','上海人民美术出版社','中国自主设计的知识建构、历史经验与理论自觉','本书将设计置于中国社会现代转型的历史进程之中，围绕知识生产、器物实践与文化主体性展开讨论。通过图像材料、工业产品与日常生活之间的联系，考察中国自主设计形成的条件及其思想资源。','设计史研究者，研究关注中国近现代设计、工业文化与设计知识的本土建构。'],
@@ -28,7 +28,7 @@ function introductionMarkup(){
     const [w,h] = dimensions7[d.cover];
     const delay = i > 0 && i < 9 ? `--delay:${(i - 1) * 80}ms;` : '';
     return `<a class="sculpture-book7 reveal7" style="--spine-ratio8:${w*.1/h};${delay}--height:${height}%;--tilt:${tilt}deg" href="#detail/${d.id}">${face7(d,true)}</a>`;
-  }).join('')}</div><div class="center-copy7"><div class="center-heading7 reveal7"><span>关于研究中心</span><span>INTRODUCTION</span></div>${[['机构','华东师范大学设计学院<br>中国近现代设计文献研究中心'],['研究视野','以设计文献为线索，连接器物、图像与社会生活，理解中国近现代设计的历史经验。'],['文献与实践','从工业产品、广告与宣传画到造型手稿，让出版、研究与展示形成持续的对话。'],['数字阅览','以数字化整理和多模态交互，为文献建立新的阅读入口，在材料之间发现关联。']].map(([a,b])=>`<div class="center-row7 reveal7"><span>${a}</span><p>${b}</p></div>`).join('')}</div></section>`;}
+  }).join('')}</div><div class="center-copy7"><div class="center-heading7 reveal7"><span>关于文献中心</span><span lang="en">ABOUT MCDA</span></div>${[['机构','华东师范大学设计学院<br>中国近现代设计文献中心<br><span lang="en">Modern Chinese Design Archives</span>'],['研究视野','以设计文献为线索，连接器物、图像与社会生活，理解中国近现代设计的历史经验。'],['文献与实践','从工业产品、广告与宣传画到造型手稿，让出版、研究与展示形成持续的对话。'],['数字阅览','以数字化整理和多模态交互，为文献建立新的阅读入口，在材料之间发现关联。']].map(([a,b])=>`<div class="center-row7 reveal7"><span>${a}</span><p>${b}</p></div>`).join('')}</div></section>`;}
 function moveShelf7(n){selectShelf7(selected7+n);}
 function detailTemplate(d){return `<section class="detail7" style="--paper7:${d.bg};--ink7:${d.ink}"><div class="detail-top7"><a href="#home">← 返回书架</a><span>${d.code} / DESIGN LITERATURE</span></div><div class="detail-object7">${volume7(d,true)}</div><div class="detail-editorial7"><aside class="detail-meta7"><p>${d.en}</p><h1>${d.title}</h1><p>${d.author} 著</p><dl><dt>出版年份</dt><dd>${d.year}</dd><dt>出版机构</dt><dd>${d.publisher}</dd><dt>文献主题</dt><dd>${d.subtitle}</dd><dt>装帧</dt><dd>精装 / 图文研究</dd></dl><button class="save-book7" onclick="saveBook7('${d.id}')">加入阅览台 ＋</button>${d.id==='hongqi'||d.id==='industry'?`<a class="case-link7" href="${d.id==='hongqi'?'hongqi.html?chapter=ca71':'#read/chair'}">${d.id==='hongqi'?'进入红旗设计手稿':'进入工业设计 · 相机结构'}<span>↗</span></a>`:''}</aside><article class="detail-text7"><section class="reveal7"><span>01 / 书本介绍</span><h2>${d.subtitle}</h2><p>${d.description}</p></section><section class="reveal7"><span>02 / 内容导读</span><h2>从文献出发，重新理解设计</h2><p>本书通过历史材料的整理与视觉分析，将设计置于技术、文化与社会之间加以考察。阅读时，可以从具体的图像与器物入手，对照其生产语境、使用方式与传播路径，逐步建立对研究主题的整体认识。</p><p>文献既是历史的记录，也是提出问题的起点。图像的选择、材料的编排与叙述的结构，共同构成理解设计实践的方法。由此，个别案例得以进入更广阔的知识网络，形成跨越时间的对话。</p></section><section class="reveal7"><span>03 / 作者与研究</span><h2>${d.author}</h2><p>${d.bio}</p></section><section class="reveal7"><span>04 / 阅读线索</span><div class="contents7"><p>设计的历史语境</p><p>图像、器物与日常生活</p><p>生产技术与视觉表达</p><p>文献研究的方法与延伸</p></div></section></article></div><section class="related7 reveal7"><div class="related-heading7"><h2>关联阅读</h2><a href="#search">全部图书 ↗</a></div><div>${referenceBooks.filter(b=>b!==d).slice(0,4).map(b=>`<a href="#detail/${b.id}"><div>${volume7(b)}</div><h3>${b.title}</h3><p>${b.year} / ${b.author}</p></a>`).join('')}</div></section></section>`;}
 function saveBook7(id){if(!saved.some(x=>x.id===id)){saved.push({id,route:'detail/'+id,note:'',y:0,time:Date.now()});persist();}const b=$('.save-book7');if(b)b.textContent='已加入阅览台 ✓';}
@@ -51,7 +51,7 @@ function renderLibraryPage() {
   else return renderCaseRoute();
 
   const titles = { home: '首页', search: '书库', shelf: '阅览台' };
-  document.title = (book?.title || titles[path] || '文献阅览') + ' / ECNU & CDDC';
+  document.title = (book?.title || titles[path] || '文献阅览') + ' / ECNU & MCDA';
   libraryRuntime.bindPage();
 }
 
@@ -64,5 +64,5 @@ function render7() {
 const render = render7;
 function changeRoute(){const next=location.hash.slice(1)||'home';const update=()=>{current=next;if(next.includes('?'))query=new URLSearchParams(next.split('?')[1]).get('q')||'';render7();scrollTo({top:0,behavior:'instant'});};if(document.startViewTransition&&!reduced())document.startViewTransition(update);else update();}
 window.addEventListener('hashchange',changeRoute);
-$('footer').innerHTML='<div class="footer7"><span>ECNU & CDDC</span><span>中国近现代设计文献研究中心</span><span>DESIGN ARCHIVE / 2026</span></div>';
+$('footer').innerHTML='<div class="footer7"><span>ECNU & MCDA</span><span>中国近现代设计文献中心</span><span>Modern Chinese Design Archives / 2026</span></div>';
 startArchive();

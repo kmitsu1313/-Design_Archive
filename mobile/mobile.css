@@ -49,6 +49,7 @@
 .center-heading h2{font-size:21px;line-height:1.5;font-weight:500;color:#46535a}
 .center-heading>span{font:10px Arial,sans-serif;letter-spacing:.12em;color:#8b9499}
 .center-rows{margin:0}
+.intro-row dd [lang="en"]{display:block;text-wrap:balance}
 .intro-row{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;padding:22px 0}
 .intro-row:before{content:'';position:absolute;inset:0 0 auto;height:1px;background:#bdc4c6;transform:scaleX(1);transform-origin:left;transition:transform .72s cubic-bezier(.22,1,.36,1)}
 .intro-row dt,.intro-row dd{margin:0;opacity:1;transform:translateY(0);transition:opacity .6s ease,transform .65s cubic-bezier(.22,1,.36,1)}
@@ -82,7 +83,7 @@
 html.book-color-root,body.book-color-mode{background:var(--book-paper);color:var(--book-ink)}
 .book-color-mode #main{background:var(--book-paper);color:var(--book-ink)}
 .book-color-mode .site-header,.book-color-mode .bottom-nav{background:var(--book-paper);color:var(--book-ink);border-color:var(--book-rule)}
-.book-color-mode .brand{background:var(--book-ink);-webkit-mask:url("../library/assets/drc-logo-mask.svg") center/contain no-repeat;mask:url("../library/assets/drc-logo-mask.svg") center/contain no-repeat}.book-color-mode .brand img{opacity:0}
+.book-color-mode .brand{background:var(--book-ink);-webkit-mask:url("../library/assets/mcda-logo.svg") center/contain no-repeat;mask:url("../library/assets/mcda-logo.svg") center/contain no-repeat}.book-color-mode .brand img{opacity:0}
 .book-color-mode .bottom-nav a{color:var(--book-muted)}
 .book-color-mode .bottom-nav a.active{color:var(--book-ink)}
 .book-color-mode .detail-title,.book-color-mode .meta,.book-color-mode .detail-section h2,.book-color-mode .detail-section details,.book-color-mode .expand{border-color:var(--book-rule)}
