@@ -1,9 +1,9 @@
 (() => {
-  const narrow = matchMedia('(max-width: 760px)');
+  const layout = window.MCDALayout;
   const desktop = location.pathname.endsWith('/desktop.html');
   function selectLayout(event) {
     const target = new URL(location.href);
-    const mobile = narrow.matches || target.searchParams.get('layout') === 'mobile';
+    const mobile = layout.mobile;
     const [route, query] = target.hash.slice(1).split('?');
     const params = new URLSearchParams(query);
     const catalog = route === 'search' || route === 'library';
@@ -36,6 +36,6 @@
     next.hash = hash(aliases[route] || route);
     location.replace(next);
   }
-  narrow.addEventListener('change', selectLayout);
+  layout.addEventListener('change', selectLayout);
   selectLayout();
 })();

@@ -39,48 +39,48 @@
 }
 
 /* Keep the full sphere viewport for dragging, with an opaque header above the tiles. */
-@media(max-width:760px){
-  body{--mobile-header:80px}
-  body::before{
-    content:"";position:fixed;inset:0 0 auto;height:var(--mobile-header);
-    box-sizing:border-box;background:#fff;border-bottom:1px solid #e4e5e0;z-index:21999;
-  }
-  body > .invert-ui{color:#303330;mix-blend-mode:normal}
-  body > .sphere-brand{top:calc(var(--mobile-header) / 2)}
-  body > .drc-navigation.invert-ui{top:calc(var(--mobile-header) / 2 - 20px)!important;color:#303330}
+:where([data-layout="mobile"]) body{--mobile-header:80px}
+@media(min-width:620px){
+  :where([data-layout="mobile"]) body{--mobile-header:90px}
 }
-@media(min-width:620px) and (max-width:760px){
-  body{--mobile-header:90px}
+@media(orientation:landscape) and (max-height:540px){
+  :where([data-layout="mobile"]) body{--mobile-header:64px}
 }
-@media(max-width:760px){
-  /* The collection trigger is the first in-flow button in the mobile nav. */
-  .drc-navigation.invert-ui .category-strip{
-    position:absolute;left:0;right:auto;top:calc(var(--mobile-header) / 2 + 20px);
-    flex-direction:column;align-items:center;gap:4px;width:40px;max-width:none;
-    box-sizing:content-box;padding:4px 6px 8px;margin-left:-6px;
-    background:#fff;border-radius:0 0 10px 10px;box-shadow:0 4px 10px #0001;
-    clip-path:inset(0 -14px 100% -64px);
-  }
-  .drc-navigation.invert-ui.collection-open .category-strip{
-    clip-path:inset(0 -14px -16px -64px);
-  }
-  .drc-navigation.invert-ui .category-strip button{transform:translateY(-10px)}
-  .drc-navigation.invert-ui.collection-open .category-strip button{transform:translateY(0)}
-  .drc-navigation.invert-ui .category-strip .nav-label{
-    top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%);
-    background:#fff;border-radius:5px;padding:4px 8px;
-  }
-  .drc-navigation.invert-ui .category-strip .nav-label::before{display:none}
+:where([data-layout="mobile"]) body::before{
+  content:"";position:fixed;inset:0 0 auto;height:var(--mobile-header);
+  box-sizing:border-box;background:#fff;border-bottom:1px solid #e4e5e0;z-index:21999;
 }
-@media(max-width:760px) and (prefers-reduced-motion:no-preference){
-  .drc-navigation.invert-ui .category-strip{
+:where([data-layout="mobile"]) body > .invert-ui{color:#303330;mix-blend-mode:normal}
+:where([data-layout="mobile"]) body > .sphere-brand{top:calc(var(--mobile-header) / 2)}
+:where([data-layout="mobile"]) body > .drc-navigation.invert-ui{top:calc(var(--mobile-header) / 2 - 20px)!important;color:#303330}
+
+/* The collection trigger is the first in-flow button in the mobile nav. */
+:where([data-layout="mobile"]) .drc-navigation.invert-ui .category-strip{
+  position:absolute;left:0;right:auto;top:calc(var(--mobile-header) / 2 + 20px);
+  flex-direction:column;align-items:center;gap:4px;width:40px;max-width:none;
+  box-sizing:content-box;padding:4px 6px 8px;margin-left:-6px;
+  background:#fff;border-radius:0 0 10px 10px;box-shadow:0 4px 10px #0001;
+  clip-path:inset(0 -14px 100% -64px);
+}
+:where([data-layout="mobile"]) .drc-navigation.invert-ui.collection-open .category-strip{
+  clip-path:inset(0 -14px -16px -64px);
+}
+:where([data-layout="mobile"]) .drc-navigation.invert-ui .category-strip button{transform:translateY(-10px)}
+:where([data-layout="mobile"]) .drc-navigation.invert-ui.collection-open .category-strip button{transform:translateY(0)}
+:where([data-layout="mobile"]) .drc-navigation.invert-ui .category-strip .nav-label{
+  top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%);
+  background:#fff;border-radius:5px;padding:4px 8px;
+}
+:where([data-layout="mobile"]) .drc-navigation.invert-ui .category-strip .nav-label::before{display:none}
+@media(prefers-reduced-motion:no-preference){
+  :where([data-layout="mobile"]) .drc-navigation.invert-ui .category-strip{
     transition:clip-path .28s ease,opacity .2s,visibility .28s,
       var(--theme-surface,background-color 0s),box-shadow var(--theme-duration,0s) ease-in-out;
   }
-  .drc-navigation.invert-ui .category-strip button{
+  :where([data-layout="mobile"]) .drc-navigation.invert-ui .category-strip button{
     transition:opacity .18s,transform .24s ease-out;
   }
-  .drc-navigation.invert-ui.collection-open .category-strip button{
+  :where([data-layout="mobile"]) .drc-navigation.invert-ui.collection-open .category-strip button{
     transition-delay:calc(var(--i) * 40ms);
   }
 }

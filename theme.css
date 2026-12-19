@@ -124,9 +124,7 @@
   color: var(--ui-text);
 }
 :root[data-theme="dark"] #hongqi-reader-overlay .hk-zoom::backdrop { background: #000c; }
-@media (max-width: 760px) {
-  /* Navigation arrows can sit directly over white paper on a phone. */
-  :root[data-theme="dark"] #hongqi-reader-overlay .hk-page svg {
-    filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
-  }
+/* Navigation arrows can sit directly over white paper on a phone. */
+:root[data-layout="mobile"][data-theme="dark"] #hongqi-reader-overlay .hk-page svg {
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
 }

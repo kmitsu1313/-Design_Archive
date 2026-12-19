@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const mobile = matchMedia('(max-width: 760px)');
+  const layout = window.MCDALayout;
   const sphere = document.querySelector('#sphere');
   const library = document.querySelector('#library');
   const frames = new Set();
@@ -119,8 +119,8 @@
   }
 
   // 桌面窗口缩窄时释放第三层，解除正在等待的握手，避免留下空白页。
-  mobile.addEventListener('change', () => {
-    if (!mobile.matches || !center) return;
+  layout.addEventListener('change', () => {
+    if (!layout.mobile || !center) return;
     const slot = center;
     const visible = slot.frame.classList.contains('active');
     center = null;
@@ -155,7 +155,7 @@
         break;
       case 'drc:open-library':
         if (source !== sphere || busy) return;
-        if (data.about && !mobile.matches) openCenter();
+        if (data.about && !layout.mobile) openCenter();
         else openLibrary(data);
         break;
       case 'drc:open-sphere':

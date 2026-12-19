@@ -93,8 +93,8 @@ bar.innerHTML='<span class="hqm-prog-year">1966</span><span class="hqm-prog-rail
 root.append(action('阅读下一节 ↗', () => window.hongqiChapter(3, '3.2')), bar);
 document.body.append(root);
 
-// —— 滚动效果（仅窄屏生效，尊重减弱动画设置）——
-const narrow = matchMedia('(max-width:760px)');
+// —— 手机布局的滚动效果，尊重减弱动画设置 ——
+const layout = window.MCDALayout;
 const motion = matchMedia('(prefers-reduced-motion:reduce)');
  const floats=[...root.querySelectorAll('.hqm-float')];
  const io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('on',e.isIntersecting)),{threshold:.12,rootMargin:'0px 0px -6% 0px'});
@@ -106,7 +106,7 @@ const motion = matchMedia('(prefers-reduced-motion:reduce)');
  let ticking=false;
  const update=()=>{
   ticking=false;
-  if (!narrow.matches || document.body.classList.contains('in-directory')) return;
+  if (!layout.mobile || document.body.classList.contains('in-directory')) return;
   const mid=innerHeight/2;
   if (!motion.matches) {
   plx.forEach(el=>{
@@ -143,6 +143,7 @@ const motion = matchMedia('(prefers-reduced-motion:reduce)');
  };
  addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(update)}},{passive:true});
  addEventListener('resize',update);
+ layout.addEventListener('change',update);
  motion.addEventListener('change',update);
  update();
 })();

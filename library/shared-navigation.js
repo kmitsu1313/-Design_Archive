@@ -37,6 +37,15 @@ function installSearchExit(dialog, shelf) {
 let dismissSearch;
 if(isLibrary){
   dismissSearch=installSearchExit(document.querySelector('#search-dialog'),true);
+  // A wide touch screen uses the desktop toolbar but cannot rely on hover.
+  function setPickerOpen(picker, open) {
+    picker.classList.toggle('tap-open', open);
+    picker.querySelector('[data-action="arrange"]').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('pointerdown', event => {
+    const picker = document.querySelector('.layout-picker.tap-open');
+    if (picker && !picker.contains(event.target)) setPickerOpen(picker, false);
+  });
 let introductionObserver=null,returnToSphere=false,introductionTrigger=null;
 let centerVisit=history.state?.centerVisit || null;
 window.addEventListener('popstate', () => {
@@ -188,6 +197,11 @@ libraryRuntime.onBind(function bindNavigation() {
    };
    picker?.addEventListener('pointerenter',makeRoom);
    picker?.addEventListener('focusin',makeRoom);
+   picker?.querySelector('[data-action="arrange"]').addEventListener('click', event => {
+     if (event.pointerType === 'touch' || !matchMedia('(hover: hover)').matches) {
+       setPickerOpen(picker, !picker.classList.contains('tap-open'));
+     }
+   });
  }
  document.body.classList.toggle('shelf-home-only',current==='home');
  const mode=current==='home'?'shelf':libraryMode7;

@@ -10,10 +10,8 @@
   color: #50565a;
   backdrop-filter: blur(12px);
 }
-@media (max-width: 760px) {
-  .directory-heading13 { max-width: calc(100vw - 146px); }
-  .archive-return10 ~ .theme-toggle { right: 14px; }
-}
+html[data-layout="mobile"] .directory-heading13 { max-width: calc(100vw - 146px); }
+html[data-layout="mobile"] .archive-return10 ~ .theme-toggle { right: 14px; }
 :root.theme-changing #chapter-cover:not(.leaving),
 :root.theme-changing #chapter-cover:not(.leaving) :is(.directory-heading13, .directory-heading13 p, .directory-hint13) {
   transition: var(--theme-colors);

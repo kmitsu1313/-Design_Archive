@@ -112,13 +112,13 @@ function render(p){
 }
 function resize(){unit=Math.max(1300,innerHeight*1.75);$('#track').style.height=(unit*(states.length-.01)+innerHeight)+'px';measureText()}
 function go(i){window.scrollTo({top:(i+.66)*unit,behavior:reduced?'instant':'smooth'})}
-const mobileLayout = matchMedia("(max-width:760px)");
-function tick(now){if(mobileLayout.matches){requestAnimationFrame(tick);return}const dt=Math.min(50,now-(last||now));last=now;const target=clamp(scrollY/unit,0,states.length-.01);progress=reduced?target:mix(progress,target,1-Math.exp(-dt/115));px=mix(px,mx,.07);py=mix(py,my,.07);render(progress);requestAnimationFrame(tick)}
+const layout = window.MCDALayout;
+function tick(now){if(layout.mobile){requestAnimationFrame(tick);return}const dt=Math.min(50,now-(last||now));last=now;const target=clamp(scrollY/unit,0,states.length-.01);progress=reduced?target:mix(progress,target,1-Math.exp(-dt/115));px=mix(px,mx,.07);py=mix(py,my,.07);render(progress);requestAnimationFrame(tick)}
 // Reading zones slow input continuously; no rounded landing point can trap later wheel events.
 let wheelTarget=null;
 window.addEventListener('scroll',()=>{if(wheelTarget!==null&&Math.abs(scrollY-wheelTarget)>2)wheelTarget=null},{passive:true});
 window.addEventListener('wheel',e=>{
- if(mobileLayout.matches)return;
+ if(layout.mobile)return;
  if(document.body.classList.contains('in-directory')){e.preventDefault();return}if($('#gallery').open||$('#chapter-dialog').open||e.ctrlKey)return;
  const d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);if(!d)return;
  e.preventDefault();
@@ -128,14 +128,14 @@ window.addEventListener('wheel',e=>{
  wheelTarget=clamp(origin+d*gain,0,(states.length-.01)*unit);
  window.scrollTo({top:wheelTarget,behavior:'instant'});
 },{passive:false});
-window.addEventListener('keydown',e=>{if(mobileLayout.matches)return;if(document.body.classList.contains('in-directory')||$('#gallery').open||$('#chapter-dialog').open)return;if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(clamp(current+(e.key.endsWith('Down')?1:-1),0,states.length-1))}});
+window.addEventListener('keydown',e=>{if(layout.mobile)return;if(document.body.classList.contains('in-directory')||$('#gallery').open||$('#chapter-dialog').open)return;if(['ArrowDown','PageDown','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(clamp(current+(e.key.endsWith('Down')?1:-1),0,states.length-1))}});
 function showInfo(o){activeGhost=o;selected=o.key;const box=$('#info-card');box.querySelector('img').src=A[o.key].src;box.querySelector('p').textContent=captions[o.key];box.querySelector('small').textContent='《问道中国自主设计》 · 手艺与协作';box.classList.add('visible');document.querySelectorAll('#chapters button').forEach(b=>b.classList.toggle('selected',+b.dataset.chapter===o.chapter));}
 $('#info-close').onclick=()=>{$('#info-card').classList.remove('visible');activeGhost=null;$('#chapter-link').style.opacity=0;document.querySelectorAll('#chapters button').forEach(b=>b.classList.remove('selected'))};
 for(const[key,a]of Object.entries(A)){const b=document.createElement('button');const im=new Image();im.src=a.src;im.alt=captions[key];b.append(im);b.dataset.key=key;b.onclick=()=>select(key);$('#thumbnails').append(b)}
 function select(key){selected=key;$('#large').src=A[key].src;$('#large').alt=captions[key];$('#caption').textContent=captions[key]+' · 《问道中国自主设计》';document.querySelectorAll('#thumbnails button').forEach(b=>b.classList.toggle('active',b.dataset.key===key))}
 window.wendaoOpenGallery=(key=selected)=>openGallery(key);
 function openGallery(key){select(key);$('#gallery').showModal()}$('#gallery-open').onclick=()=>openGallery(selected);$('#close').onclick=()=>$('#gallery').close();$('#locate').onclick=()=>{$('#gallery').close();
- if (mobileLayout.matches) {
+ if (layout.mobile) {
    const target = document.querySelector('#mobile-story [data-gallery-key="'+selected+'"]');
    target?.scrollIntoView({block:'center'});
    target?.focus({preventScroll:true});

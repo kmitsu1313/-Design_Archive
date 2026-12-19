@@ -270,46 +270,66 @@ function addBookSources(html, book) {
       '<section class="reveal7"><span>02 / 书目来源</span><h2>出版与馆藏记录</h2><ul class="book-sources11">' + links + '</ul></section></article>');
 };
 
-function bindShelfDrag11(shelf) {
+// One pointer stream handles both touch and mouse drags. The timeline only needs
+// the touch gesture; mouse users keep its existing hover, click and wheel controls.
+function bindBookSwipe11(surface, step) {
+  const shelf = surface.matches('.shelf-space7');
   let start = null;
   let dragged = false;
-  shelf.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0 || entering9) return;
+  const reset = () => {
+    start = null;
+    surface.classList.remove('dragging11');
+    surface.style.removeProperty('--drag9');
+  };
+  surface.onpointerdown = event => {
+    if (!event.isPrimary) {
+      if (event.pointerType === 'touch') reset();
+      return;
+    }
     dragged = false;
+    if (event.button !== 0 || entering9) return;
+    if (!shelf && (event.pointerType !== 'touch' || event.target.closest('button'))) return;
     start = { x: event.clientX, y: event.clientY, id: event.pointerId };
   };
-  shelf.onpointermove = event => {
+  surface.onpointermove = event => {
     if (start?.id !== event.pointerId) return;
     const dx = event.clientX - start.x;
     if (!dragged && Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(event.clientY - start.y)) {
       dragged = true;
-      shelf.setPointerCapture(event.pointerId);
-      shelf.classList.add('dragging11');
+      surface.setPointerCapture(event.pointerId);
+      if (shelf) surface.classList.add('dragging11');
     }
-    if (dragged) shelf.style.setProperty('--drag11', Math.max(-180, Math.min(180, dx)) + 'px');
+    if (shelf && dragged) surface.style.setProperty('--drag9', Math.max(-180, Math.min(180, dx)) + 'px');
   };
+  // Only claim an established horizontal swipe. Otherwise a pending browser
+  // fling can consume the next tap, even when it lands on a different control.
+  surface.addEventListener('touchmove', event => {
+    if (start && dragged && event.touches.length === 1 && event.cancelable) event.preventDefault();
+  }, {passive:false});
   const finish = event => {
     if (start?.id !== event.pointerId) return;
+    // A touch target loses its implicit capture when we transfer it to the surface.
+    if (event.type === 'lostpointercapture' && event.target !== surface) return;
     const dx = event.clientX - start.x;
-    start = null;
-    shelf.classList.remove('dragging11');
-    shelf.style.removeProperty('--drag11');
-    if (dragged && event.type === 'pointerup' && Math.abs(dx) > 36) moveShelf7(-Math.sign(dx));
+    reset();
+    if (dragged && event.type === 'pointerup' && Math.abs(dx) > 36) step(-Math.sign(dx));
   };
-  shelf.onpointerup = shelf.onpointercancel = shelf.onlostpointercapture = finish;
-  shelf.onpointerleave = () => { if (!dragged) start = null; };
-  shelf.addEventListener('click', event => {
+  surface.onpointerup = surface.onpointercancel = surface.onlostpointercapture = finish;
+  surface.onpointerleave = event => { if (!dragged && start?.id === event.pointerId) start = null; };
+  surface.addEventListener('click', event => {
     if (!dragged || event.detail === 0) return;
     dragged = false;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
-  shelf.ondragstart = event => event.preventDefault();
+  if (shelf) surface.ondragstart = event => event.preventDefault();
 }
 
 libraryRuntime.onBind(function bindShelfDragAndText() {
   const shelf = $('.shelf-space7');
-  if (shelf) bindShelfDrag11(shelf);
+  if (shelf) bindBookSwipe11(shelf, moveShelf7);
+  const timeline = $('.orbit8');
+  if (timeline) bindBookSwipe11(timeline, stepOrbit8);
   for (const card of $$('.orbit-card8')) {
     card.onmouseleave = card.onblur = () => card.classList.remove('hovered9');
   }

@@ -106,6 +106,23 @@
     [...dots.children].forEach((dot,i)=>dot.classList.toggle('active',i===selected));
     document.querySelectorAll('.shelf-slide').forEach(slide=>slide.classList.toggle('chosen',Number(slide.dataset.index)===selected));
   }
+  // Only the horizontal book strips consume a vertical wheel. Keep native
+  // horizontal scrolling, browser zoom and page scrolling elsewhere intact.
+  function bindBookWheel(strip, step) {
+    let last = -Infinity;
+    const wheel = event => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey ||
+          !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const direction = Math.sign(event.deltaY);
+      if (event.timeStamp - last >= 280) {
+        if (step(direction) === false) return;
+        last = event.timeStamp;
+      }
+      event.preventDefault();
+    };
+    strip.addEventListener('wheel', wheel, {passive:false});
+    return () => strip.removeEventListener('wheel', wheel);
+  }
   function bindShelf() {
     const shelf = document.querySelector('.shelf-window');
     const slides=[...shelf.querySelectorAll('.shelf-slide')];
@@ -174,6 +191,7 @@
       }
       moveTo(physical);
     };
+    const unbindWheel = bindBookWheel(shelf, shelfListener);
     shelf.addEventListener('scroll',()=>{
       lastScroll=performance.now();
       if(!pending)pending=requestAnimationFrame(()=>{pending=0;sync();});
@@ -220,7 +238,7 @@
       jump(books.length+selected);
     });
     shelfResize.observe(shelf);
-    shelfCleanup=()=>{controller.abort();cancelAnimationFrame(pending);clearTimeout(settleTimer);shelfResize?.disconnect();shelfListener=null;};
+    shelfCleanup=()=>{unbindWheel();controller.abort();cancelAnimationFrame(pending);clearTimeout(settleTimer);shelfResize?.disconnect();shelfListener=null;};
   }
   function filteredBooks() {
     const q=query.trim().toLocaleLowerCase();
@@ -301,10 +319,14 @@
       if(event.key==='Home'){event.preventDefault();scrollTimelineTo(0);}
       if(event.key==='End'){event.preventDefault();scrollTimelineTo(items.length-1);}
     });
+    const unbindWheel = bindBookWheel(stage, step => {
+      if (timelineIndex + step < 0 || timelineIndex + step >= items.length) return false;
+      scrollTimelineTo(timelineIndex + step);
+    });
     const resize=new ResizeObserver(()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>scrollTimelineTo(timelineIndex,'instant'));});
     resize.observe(stage);
     requestAnimationFrame(()=>scrollTimelineTo(timelineIndex,'instant'));
-    return ()=>{cancelAnimationFrame(frame);cancelAnimationFrame(resizeFrame);resize.disconnect();};
+    return ()=>{unbindWheel();cancelAnimationFrame(frame);cancelAnimationFrame(resizeFrame);resize.disconnect();};
   }
   function updateResults() {
     const list=filteredBooks(),results=document.querySelector('#catalog-results');

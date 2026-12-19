@@ -24,12 +24,10 @@
 :root[data-theme="dark"] #detail :is(#detailType, #original, #close) { color: var(--ui-muted); }
 :root[data-theme="dark"] #sphere-search::backdrop { background: #0008; }
 :root[data-theme="dark"] #sphere-search :is(input,button) { color: var(--ui-text); border-color: var(--ui-rule); }
-@media (max-width: 760px) {
-  :root[data-theme="dark"] body::before { background: var(--ui-page); border-color: var(--ui-line); }
-  :root[data-theme="dark"] .drc-navigation.invert-ui :is(.category-strip, .category-strip .nav-label) {
-    background: var(--ui-panel);
-    box-shadow: 0 3px 12px var(--ui-shadow);
-  }
+:root[data-layout="mobile"][data-theme="dark"] body::before { background: var(--ui-page); border-color: var(--ui-line); }
+:root[data-layout="mobile"][data-theme="dark"] .drc-navigation.invert-ui :is(.category-strip, .category-strip .nav-label) {
+  background: var(--ui-panel);
+  box-shadow: 0 3px 12px var(--ui-shadow);
 }
 
 /* The optional Leap controls are mounted after the page loads. */

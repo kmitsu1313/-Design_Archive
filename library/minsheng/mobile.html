@@ -3,6 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script src="../../layout.js"></script>
+  <script>
+    // A direct link to this reader remains valid even on a wide screen.
+    window.MCDALayout.addEventListener('change', () => {
+      if (!window.MCDALayout.mobile) location.replace('index.html' + location.search + location.hash);
+    });
+  </script>
   <meta name="theme-color" content="#ffffff">
   <script src="../../theme.js"></script>
   <title>共和国100个经典民生设计 · 图像叙事</title>
