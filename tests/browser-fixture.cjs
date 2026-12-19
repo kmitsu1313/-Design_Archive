@@ -8,7 +8,7 @@ async function setup(options={},origin=BASE){
  const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce',...options}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.route(origin+'/**',async route=>{
-  const pathname=decodeURIComponent(new URL(route.request().url()).pathname),file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
+  const pathname=decodeURIComponent(new URL(route.request().url()).pathname),file=path.resolve(ROOT,'.'+pathname+(pathname.endsWith('/')?'index.html':''));
   try{if(!file.startsWith(ROOT+path.sep))throw Error('outside');await route.fulfill({status:200,contentType:MIME[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});}
   catch{await route.fulfill({status:404,body:'Unavailable fixture'});}
  });

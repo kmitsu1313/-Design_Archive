@@ -55,7 +55,7 @@ async function switchLibrary20(mode){if(librarySwitch20)return;librarySwitch20=t
 libraryRuntime.onBind(function bindLibraryLayouts() {
 const lib=document.querySelector('.library7');if(!lib)return;
 lib.querySelectorAll('.library-toolbar7 button').forEach((b,i)=>b.onclick=()=>switchLibrary20(['timeline','grid','list'][i]));
-if(reduced())return;
+if(window.catalogResize || reduced())return;
 const cards=[...lib.querySelectorAll('.orbit-card8:not(.outside12)')];
 if(cards.length){cards.forEach((c,i)=>{c.animate([{translate:'0 28px'},{translate:'0 0'}],{duration:650,delay:i*70,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});});}
 else lib.animate([{opacity:0},{opacity:1}],{duration:500,easing:'ease-out'});

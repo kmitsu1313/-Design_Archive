@@ -24,7 +24,7 @@
   const number = i => String(i).padStart(2,'0');
   let saved = [];
   try { const data = JSON.parse(localStorage.getItem(storageKey) || '[]'); if(Array.isArray(data)) saved = [...new Set(data.filter(id => books.some(b => b.id === id)))]; } catch {}
-  let selected = 0, query = '', category = '全部', sort = 'collection', libraryView = 'grid', timelineIndex = 0;
+  let selected = 0, query = '', category = '全部', sort = 'collection', libraryView = window.catalogResize?.view || 'grid', timelineIndex = 0;
   let route = '', returnRoute = 'home', scrollPositions = new Map(), shelfListener, shelfResize, introObserver;
   let toastTimer, shelfCleanup;
   let spineEntry='';
@@ -277,6 +277,7 @@
   }
   function timelineMarkup(list) {
     list=list.slice().sort((a,b)=>(parseInt(a.year)||9999)-(parseInt(b.year)||9999));
+    if(window.catalogResize?.book)timelineIndex=list.findIndex(book=>book.id===window.catalogResize.book);
     timelineIndex=Math.max(0,Math.min(list.length-1,timelineIndex));
     const b=list[timelineIndex],years=[...new Set(list.map(book=>book.year))];
     return `<section class="timeline-browser" aria-label="按出版时间浏览"><div class="timeline-years" role="group" aria-label="选择出版年份">${years.map(year=>`<button data-timeline-year="${esc(year)}" aria-pressed="${year===b.year}"><span>${esc(year)}</span></button>`).join('')}</div><div class="timeline-stage" tabindex="0" role="group" aria-label="馆藏时间轴，左右滑动浏览多本图书，也可使用方向键切换" data-active-book="${b.id}"><span class="timeline-rule" aria-hidden="true"></span><div class="timeline-track">${list.map((book,index)=>`<a class="timeline-item${index===timelineIndex?' is-active':''}" href="#detail/${book.id}" data-timeline-book="${book.id}" data-timeline-index="${index}" ${index===timelineIndex?'aria-current="true"':''} aria-label="查看 ${esc(book.title)}，${esc(book.year)}"><span class="timeline-book">${volume(book)}</span></a>`).join('')}</div></div><div class="timeline-caption" aria-live="polite"><p class="eyebrow">${number(timelineIndex+1)} / ${number(list.length)} · ${esc(b.year)}</p><h2>${esc(b.title)}</h2><p class="timeline-meta">${esc(b.author)} · ${esc(b.publisher)}</p><a class="text-link" href="#detail/${b.id}" aria-label="查看 ${esc(b.title)} 详情">查看图书详情 ${svg('chevron')}</a></div><div class="timeline-controls"><button data-action="timeline-prev" ${timelineIndex===0?'disabled':''}>${svg('back')}上一本</button><span>横向滑动书列</span><button data-action="timeline-next" ${timelineIndex===list.length-1?'disabled':''}>下一本${svg('chevron')}</button></div></section>`;
@@ -486,6 +487,7 @@
   window.addEventListener('scroll',()=>scrollPositions.set(route,scrollY),{passive:true});
   history.scrollRestoration='manual';
   render();
+  delete window.catalogResize;
   // The main site's portal embeds the library. Standalone previews use the ordinary link.
   if (window.frameElement?.id === 'library' || (parent !== window && window.name === 'drc-library')) {
     window.addEventListener('message', event => {

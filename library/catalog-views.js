@@ -1,6 +1,6 @@
 // 书架和详情共用 hardcover-renderer.js 的绘制入口与贴图缓存。
 const textures8=new Map();
-libraryMode7='timeline';
+libraryMode7=window.catalogResize?.view || 'timeline';
 libraryIndex7=2;
 function atlasFront(d){const [w,h]=dimensions7[d.cover];return `<svg class="flat8" viewBox="0 0 ${w*.9} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(d.title)}"><svg width="${w*.9}" height="${h}" viewBox="${w*.1} 0 ${w*.9} ${h}" preserveAspectRatio="none" overflow="hidden"><image href="${asset7(d)}" width="${w}" height="${h}"/></svg></svg>`;}
 function volume7(d,shared=false){const [w,h]=dimensions7[d.cover];return `<span class="model8" style="--ratio8:${w*.9/h+.12};${shared?'view-transition-name:active-volume;':''}" role="img" aria-label="${esc(d.title)}，立体精装书"><canvas data-model8="${d.id}" aria-hidden="true"></canvas></span>`;}
@@ -39,24 +39,40 @@ function library7(){const q=query.trim().toLowerCase(),list=referenceBooks.filte
  orbitList8=[...list].sort((a,b)=>(Number(a.year)||Infinity)-(Number(b.year)||Infinity));libraryIndex7=clamp(libraryIndex7,0,orbitList8.length-1);const years=[...new Set(orbitList8.map(d=>d.year))];return `<section class="library7">${toolbar}<div class="orbit8" tabindex="0" aria-label="年代书流：滚轮或左右方向键切换"><div class="year-wheel8"><div class="wheel-circle8"></div>${years.map(year=>`<button class="wheel-year8" onclick="setOrbit8(orbitList8.findIndex(d=>d.year==='${year}'))"><i></i>${year}</button>`).join('')}</div><div class="orbit-flow8"><div class="orbit-world12">${orbitList8.map(d=>`<a class="orbit-card8" href="#detail/${d.id}">${orbitCuboid8(d)}</a>`).join('')}</div></div><aside id="orbit-info8"></aside><div class="orbit-controls8"><button onclick="stepOrbit8(-1)" aria-label="上一本">←</button><span id="orbit-status8"></span><button onclick="stepOrbit8(1)" aria-label="下一本">→</button></div></div></section>`;};
 
 libraryRuntime.onBind(function bindModelsAndTimeline() {
-$$('#app canvas[data-model8]').forEach(c=>mesh8(c,doc(c.dataset.model8)));const orbit=$('.orbit8');if(orbit){setOrbit8(libraryIndex7);orbit.onwheel=e=>{e.preventDefault();if(Date.now()-wheelStamp8>280){wheelStamp8=Date.now();stepOrbit8(Math.sign(e.deltaY||e.deltaX))}};orbit.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();stepOrbit8(['ArrowRight','ArrowDown'].includes(e.key)?1:-1)}};}
+ $$('#app canvas[data-model8]').forEach(c=>mesh8(c,doc(c.dataset.model8)));
+ const orbit=$('.orbit8');
+ if(!orbit)return;
+ const restored=orbitList8.findIndex(book=>book.id===window.catalogResize?.book);
+ setOrbit8(restored>=0?restored:libraryIndex7);
+ orbit.onwheel=e=>{
+  e.preventDefault();
+  if(Date.now()-wheelStamp8>280){
+   wheelStamp8=Date.now();
+   stepOrbit8(Math.sign(e.deltaY||e.deltaX));
+  }
+ };
+ orbit.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();
+  stepOrbit8(['ArrowRight','ArrowDown'].includes(e.key)?1:-1);
+ };
 });
 // Book-spine sculpture: preserve the printed glyph proportions instead of stretching atlas slices.
 function face7(d,spine=false){if(!spine)return flat8(d);const [w,h]=dimensions7[d.cover];return `<svg viewBox="0 0 ${w*.1} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><image href="${asset7(d)}" width="${w}" height="${h}"/></svg>`;}
 let resizeTimer8;
 window.addEventListener('resize',()=>{
  clearTimeout(resizeTimer8);
- const shelf=document.querySelector('#app .shelf9');
- shelf?.classList.add('shelf-resizing');
+ const view=app.firstElementChild;
+ if(!view?.querySelector('canvas[data-model8]'))return;
+ // CSS lays out the existing view. Rebinding it would replay its entrance and discard local state.
+ view.classList.add('books-resizing');
  resizeTimer8=setTimeout(()=>{
-  if(!shelf){
-   if(document.body.classList.contains('custom7')&&!document.querySelector('#app .shelf9'))render7();
-   return;
-  }
-  if(!shelf.isConnected)return;
-  shelf.classList.remove('shelf-resizing');
-  // CSS keeps the slots responsive. Only the canvas resolution needs refreshing.
-  for(const canvas of shelf.querySelectorAll('canvas[data-model8]')){
+  view.classList.remove('books-resizing');
+  if(view!==app.firstElementChild)return;
+  // The reader owns any models it has moved out of this view.
+  for(const canvas of view.querySelectorAll('canvas[data-model8]')){
+   const {renderWidth,renderHeight}=bookCanvasSize8(canvas);
+   if(canvas.width===renderWidth&&canvas.height===renderHeight)continue;
    mesh8(canvas,doc(canvas.dataset.model8));
   }
  },200);

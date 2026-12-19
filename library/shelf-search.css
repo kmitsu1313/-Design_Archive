@@ -18,6 +18,11 @@ body.detail-mode9 .search-trigger7{background:#0000000c!important;mix-blend-mode
 
 /* Render new shelves in place. Only a visit from the sphere starts at the centre. */
 .shelf9:not(.shelf-placed) .shelf-item7,
-.shelf9.shelf-resizing .shelf-item7,
+.shelf9.books-resizing .shelf-item7,
+.shelf9.books-resizing .book-edge-light,
 .shelf9.shelf-gather .shelf-item7{transition:none!important}
 .shelf9.shelf-gather .shelf-item7{transform:translateX(-50%)!important}
+
+/* Viewport changes move the cards and year marks without a book-selection transition. */
+.books-resizing .orbit8 .orbit-card8,
+.books-resizing .orbit8 .wheel-year8{transition:none}

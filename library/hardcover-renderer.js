@@ -19,13 +19,18 @@ const hardcoverPaper = (() => {
  ctx.fillRect(0,0,256,512);
  return paper;
 })();
+function bookCanvasSize8(canvas){
+ const width=canvas.clientWidth,height=canvas.clientHeight;
+ const pixelRatio=canvas.dataset.continuousFlight?Math.min(devicePixelRatio||1,1.5):Math.min((devicePixelRatio||1)*2,canvas.closest('.shelf-item7')?2:4);
+ return {width,height,renderWidth:Math.round(width*pixelRatio),renderHeight:Math.round(height*pixelRatio)};
+}
 function mesh8(canvas,d,flightAspect){
  const revision=(canvas._paintRevision||0)+1;canvas._paintRevision=revision;
  const ctx=canvas.getContext('2d');
  if(!ctx){canvas.replaceWith(Object.assign(document.createElement('img'),{src:asset7(d),alt:d.title}));return;}
- const rect={width:canvas.clientWidth,height:canvas.clientHeight},pixelRatio=canvas.dataset.continuousFlight?Math.min(devicePixelRatio||1,1.5):Math.min((devicePixelRatio||1)*2,canvas.closest('.shelf-item7')?2:4);
+ const rect=bookCanvasSize8(canvas);
  if(!rect.width||!rect.height)return;
- const renderWidth=Math.round(rect.width*pixelRatio),renderHeight=Math.round(rect.height*pixelRatio);
+ const {renderWidth,renderHeight}=rect;
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const size=bookModelSize12(d),split=size.split,thickness=size.depth/size.height;
  const ratio=size.width/size.height,x=ratio/2,y=.5,z=thickness/2,angle=Number(canvas.dataset.angle||.30),tilt=Number(canvas.dataset.tilt||.025)+.12,aspect=flightAspect || rect.width/rect.height;

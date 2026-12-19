@@ -46,7 +46,7 @@ function openShelfFromSphere(){
   window.scrollTo({top:0,behavior:'instant'});
   const shelf=document.querySelector('#app .shelf9');
   if(!shelf||reduced())return;
-  shelf.classList.remove('shelf-resizing');
+  shelf.classList.remove('books-resizing');
   shelf.classList.add('shelf-gather');
   void shelf.offsetWidth;
   shelf.classList.remove('shelf-gather');
