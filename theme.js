@@ -25,10 +25,23 @@
     doc.querySelectorAll('.theme-toggle').forEach(button => label(button, dark));
   }
 
+  let motionTimer;
   function toggle(event) {
     // A theme change is not an outside click on the open collection card.
     event.stopPropagation();
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    const root = document.documentElement;
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    // Animate only the current view, leaving page entry and book transitions alone.
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      const duration = 1300;
+      clearTimeout(motionTimer);
+      root.style.setProperty('--theme-duration', duration + 'ms');
+      root.classList.add('theme-changing');
+      motionTimer = setTimeout(() => {
+        root.classList.remove('theme-changing');
+        root.style.removeProperty('--theme-duration');
+      }, duration);
+    }
     try { localStorage.setItem(key, next); } catch { /* Keep the session usable without storage. */ }
     // The portal keeps inactive views alive. Update them before the next crossfade.
     apply(portal, next);

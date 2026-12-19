@@ -1,6 +1,8 @@
 /* Keep the gallery photographs, covers and sheets of paper in their original colours. */
+/* The rotating field is transparent so it follows the body's animated background. */
+:root.theme-changing body::before,
+:root.theme-changing :is(.sphere-brand, #detail) { transition: var(--theme-colors); }
 :root[data-theme="dark"] .sphere-brand { color: var(--ui-text); }
-:root[data-theme="dark"] #space { background: var(--ui-page); }
 :root[data-theme="dark"] .placeholder { background: var(--ui-panel); }
 :root[data-theme="dark"] :is(#back, #archiveNext, .drc-calibration-text) { color: var(--ui-text); }
 :root[data-theme="dark"] :is(#back, #archiveNext):hover { background: var(--ui-glass); }

@@ -13,6 +13,12 @@
   }
 }
 
+body:not(.book-color-mode) { background-color: var(--paper); }
+:root.theme-changing :is(.bottom-nav, .research-center, .book-color-mode #main, .shelf-caption h2,
+  .home-heading h1, .home-heading h1 span, .bottom-nav a, .center-heading h2, .intro-row dt, .intro-row dd,
+  .detail-top, .detail-stage, .button, .home-shelf .open-book, .shelf-pagination > button) {
+  transition: var(--theme-colors);
+}
 :root[data-theme="dark"] {
   --paper: var(--ui-page);
   --ink: var(--ui-text);
@@ -21,22 +27,25 @@
   --soft: var(--ui-panel);
 }
 :root[data-theme="dark"] :is(.site-header, .bottom-nav) { background: rgb(17 18 20 / 96%); }
-:root[data-theme="dark"] .site-header .brand {
-  background: var(--ui-text);
+/* Keep the same mask on both sides of a switch so the logo fades with the ink. */
+.site-header .brand {
+  background: var(--book-ink, #1c1c1c);
   -webkit-mask-image: url("../library/assets/mcda-logo.svg");
   mask-image: url("../library/assets/mcda-logo.svg");
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
+:root[data-theme="dark"] .site-header .brand { background: var(--ui-text); }
+:root.theme-changing .site-header .brand { transition: background-color var(--theme-ink-timing); }
 @media (min-width: 360px) {
-  :root[data-theme="dark"] .site-header .brand {
+  .site-header .brand {
     -webkit-mask-size: contain;
     mask-size: contain;
     -webkit-mask-position: center;
     mask-position: center;
   }
 }
-:root[data-theme="dark"] .site-header .brand img { opacity: 0; }
+.site-header .brand img { opacity: 0; }
 :root[data-theme="dark"] .skip,
 :root[data-theme="dark"] .timeline-rule::after { background: var(--ui-panel); }
 :root[data-theme="dark"] :is(.home-heading h1, .home-shelf .shelf-caption h2, .bottom-nav a.active,

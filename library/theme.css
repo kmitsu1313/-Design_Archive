@@ -1,3 +1,9 @@
+:root.theme-changing .site-header::after,
+:root.theme-changing :is(.brand7, #center-introduction, .shelf7:not(.departing10), .shelf-title7 h1,
+  .shelf-actions7 button, .library7, .detail7, .desk7, .center7, .footer7, .wheel-circle8, .orbit-controls8,
+  .orbit-controls8 button, #orbit-info8, #orbit-info8 small, #orbit-info8 p) {
+  transition: var(--theme-colors);
+}
 /* The detail renderer sets the paper and ink of each volume inline. Keep those
    values intact so changing back to light restores that book without a render. */
 :root[data-theme="dark"] body.detail-mode9 {
@@ -49,9 +55,15 @@
   color: var(--ui-copy);
   background: rgb(17 18 20 / 92%);
 }
-:root[data-theme="dark"] .orbit8 .orbit-flow8::after {
-  background: linear-gradient(to top right, var(--ui-page), transparent 36%, transparent 65%, var(--ui-page));
+/* A mask lets the corner shading follow the page colour throughout the switch. */
+.orbit8 .orbit-flow8::after {
+  --corner-mask: linear-gradient(to top right, rgb(0 0 0 / 95%), transparent 36%, transparent 65%, rgb(0 0 0 / 87%));
+  background: white;
+  -webkit-mask-image: var(--corner-mask);
+  mask-image: var(--corner-mask);
 }
+:root[data-theme="dark"] .orbit8 .orbit-flow8::after { background: var(--ui-page); }
+:root.theme-changing .orbit8 .orbit-flow8::after { transition: var(--theme-colors); }
 
 /* About, search and saved positions. */
 #center-introduction > .theme-toggle {

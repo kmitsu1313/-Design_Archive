@@ -14,6 +14,11 @@
   .directory-heading13 { max-width: calc(100vw - 146px); }
   .archive-return10 ~ .theme-toggle { right: 14px; }
 }
+:root.theme-changing #chapter-cover:not(.leaving),
+:root.theme-changing #chapter-cover:not(.leaving) :is(.directory-heading13, .directory-heading13 p, .directory-hint13) {
+  transition: var(--theme-colors);
+}
+:root.theme-changing #chapter-cover::before { transition: opacity var(--theme-duration) ease-in-out; }
 :root[data-theme="dark"] {
   --paper: var(--ui-page);
   --line: var(--ui-line);

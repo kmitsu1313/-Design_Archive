@@ -62,8 +62,25 @@
 }
 .theme-toggle:focus-visible .theme-label { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: no-preference) {
-  .theme-toggle svg { transition: transform .3s cubic-bezier(.22,1,.36,1); }
+  .theme-toggle svg { transition: transform .6s cubic-bezier(.22,1,.36,1); }
   .theme-label { transition: opacity .2s, transform .2s; }
+}
+
+/* Animate paint only. Books and the rotating collection stay live during the switch. */
+:root.theme-changing {
+  /* Cross the low-contrast midpoint quickly, in step with the background. */
+  --theme-ink-timing: 1s cubic-bezier(.85,0,.15,1) .15s;
+  --theme-colors: background-color var(--theme-duration) ease-in-out,
+    color var(--theme-ink-timing), border-color 1s ease-in-out;
+}
+:root.theme-changing,
+:root.theme-changing body,
+:root.theme-changing :is(.drc-navigation, .layout-picker, .theme-toggle, #hongqi-reader-overlay),
+:root.theme-changing :is(.drc-navigation, .layout-picker) > button {
+  transition: var(--theme-colors);
+}
+:root.theme-changing .site-header {
+  transition: opacity .5s, var(--theme-colors);
 }
 :root[data-theme="dark"] .theme-toggle svg { transform: rotate(180deg); }
 

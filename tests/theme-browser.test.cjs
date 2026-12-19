@@ -5,6 +5,64 @@ const {setup, BASE} = require('./browser-fixture.cjs');
 const dark = 'rgb(17, 18, 20)';
 const surface = locator => locator.evaluate(node => getComputedStyle(node).backgroundColor);
 
+test('only the timeline extends to both viewport edges, keeping its year labels intact', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE + '/library/desktop.html#search');
+    const timeline = page.locator('.orbit8');
+    await timeline.waitFor();
+    await page.evaluate(() => setOrbit8(5));
+    for (const width of [810, 1024, 1492, 1920]) {
+      await page.setViewportSize({width, height:986});
+      const bounds = await timeline.evaluate(el => {
+        const {left, right, top} = el.getBoundingClientRect();
+        const years = [...el.querySelectorAll('.wheel-year8')].filter(year => {
+          const rect = year.getBoundingClientRect();
+          return getComputedStyle(year).visibility === 'visible' && rect.right > left && rect.bottom > top;
+        });
+        return [left, right, document.documentElement.scrollWidth, years.length,
+          years.every(year => year.getBoundingClientRect().left >= left)];
+      });
+      assert.deepEqual(bounds, [0, width, width, 3, true]);
+    }
+    for (const [mode, view] of [['grid', '.flat-grid8'], ['list', '.list-layout8']]) {
+      await page.locator('.layout-picker > button').hover();
+      await page.locator('[data-action="' + mode + '"]').click();
+      await page.locator(view).waitFor();
+      const padding = await page.locator('.library7').evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
+      assert.ok(Math.abs(padding - 1920 * .031) < 1);
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the palette animates independently of the live books and respects reduced motion', async () => {
+  const {browser, page, errors} = await setup({reducedMotion:'no-preference'});
+  try {
+    await page.goto(BASE + '/library/desktop.html#search');
+    const status = page.locator('#orbit-status8');
+    const before = await status.textContent();
+    const toggle = page.locator('.theme-toggle');
+    const durations = await toggle.evaluate(button => {
+      button.click();
+      const duration = (selector, property) => document.querySelector(selector).getAnimations()
+        .find(animation => animation.transitionProperty === property)?.effect.getTiming().duration;
+      return [duration('.library7', 'background-color'), duration('.theme-toggle svg', 'transform')];
+    });
+    assert.deepEqual(durations, [1300, 600]);
+    assert.equal(await status.textContent(), before);
+    await page.getByRole('button', {name:'下一本'}).click();
+    assert.notEqual(await status.textContent(), before);
+    await toggle.click();
+    await page.waitForFunction(() => !document.documentElement.classList.contains('theme-changing'));
+    assert.equal(await surface(page.locator('.library7')), 'rgb(255, 255, 255)');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await toggle.click();
+    assert.equal(await surface(page.locator('.library7')), dark);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('theme persists across reload and follows the sphere, About and shelf without changing selection', async () => {
   const {browser, page, errors} = await setup();
   try {
