@@ -75,9 +75,15 @@
 }
 :root.theme-changing,
 :root.theme-changing body,
-:root.theme-changing :is(.drc-navigation, .layout-picker, .theme-toggle, #hongqi-reader-overlay),
-:root.theme-changing :is(.drc-navigation, .layout-picker) > button {
+:root.theme-changing :is(.drc-navigation, .layout-picker, #hongqi-reader-overlay),
+:root.theme-changing .theme-toggle:not(.drc-navigation > button) {
   transition: var(--theme-colors);
+}
+/* Inherit the bar's animated color. A second transition on a button restarts on hover. */
+:is(.drc-navigation, .layout-picker) > button { transition: none; }
+/* Ignore brief passes across adjacent controls on the way out of the theme toggle. */
+:root.theme-changing .drc-navigation > button:hover:not(:focus-visible) .nav-label {
+  transition-delay: .1s;
 }
 :root.theme-changing .site-header {
   transition: opacity .5s, var(--theme-colors);

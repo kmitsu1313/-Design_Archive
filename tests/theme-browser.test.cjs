@@ -64,6 +64,35 @@ test('the palette animates independently of the live books and respects reduced 
   } finally { await browser.close(); }
 });
 
+test('hovering the planet during a theme change keeps its icon in sync with the toolbar', async () => {
+  const {browser, page, errors} = await setup({reducedMotion:'no-preference'});
+  try {
+    await page.goto(BASE + '/library/desktop.html#search');
+    const toggle = page.locator('.drc-navigation .theme-toggle');
+    const planet = page.getByRole('button', {name:'球形空间'});
+    for (const mode of ['dark', 'light']) {
+      await toggle.click();
+      await planet.hover();
+      const mismatch = await planet.evaluate(async button => {
+        const bar = button.closest('nav');
+        const icon = button.querySelector('svg');
+        do {
+          const expected = getComputedStyle(bar).color;
+          const actual = getComputedStyle(icon).stroke;
+          if (actual !== expected) return {actual, expected};
+          await new Promise(requestAnimationFrame);
+        } while (document.documentElement.classList.contains('theme-changing'));
+        return null;
+      });
+      assert.equal(mismatch, null, mode + ' mode: ' + JSON.stringify(mismatch));
+      await page.waitForFunction(() =>
+        getComputedStyle(document.querySelector('[data-action="planet"] .nav-label')).opacity === '1'
+      );
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('theme persists across reload and follows the sphere, About and shelf without changing selection', async () => {
   const {browser, page, errors} = await setup();
   try {
