@@ -15,3 +15,9 @@ body.detail-mode9 .search-trigger7{background:#0000000c!important;mix-blend-mode
 .shelf9 .shelf-item7.shelf-wrap{transition:none!important}
 
 .shelf9 .shelf-item7.shelf-offscreen{visibility:hidden;opacity:0!important;transition:none!important}
+
+/* Render new shelves in place. Only a visit from the sphere starts at the centre. */
+.shelf9:not(.shelf-placed) .shelf-item7,
+.shelf9.shelf-resizing .shelf-item7,
+.shelf9.shelf-gather .shelf-item7{transition:none!important}
+.shelf9.shelf-gather .shelf-item7{transform:translateX(-50%)!important}

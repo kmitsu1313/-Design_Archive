@@ -59,7 +59,7 @@
   async function openLibrary({ about, query }) {
     busy = true;
     await archive.warm();
-    send(library, 'drc:route', { about: !!about, query });
+    send(library, 'drc:route', { about: !!about, query, fromSphere: true });
     activate(library);
     send(sphere, 'drc:library-visible');
     busy = false;
