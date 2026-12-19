@@ -21,7 +21,7 @@ function shelfPose9(el, n) {
     el.classList.remove('shelf-wrap');
   }
 }
-function home7(){const d=referenceBooks[selected7];return `<section class="shelf7 shelf9"><div class="room9" aria-hidden="true"><div class="room-floor9"></div></div><div class="shelf-space7" tabindex="0" aria-label="左右滑动或使用方向键选书"><div class="shelf-ledge7"></div><div class="shelf-track7">${referenceBooks.map((b,i)=>`<button class="shelf-item7" data-index9="${i}" onclick="pickBook7('${b.id}')" aria-label="打开 ${esc(b.title)}">${volume7(b)}</button>`).join('')}</div></div><div class="shelf-caption7"><div class="shelf-title7"><small>${String(selected7+1).padStart(2,'0')} / ${referenceBooks.length}</small><div><h1>${d.title}</h1><p>${d.en}</p></div></div><div class="shelf-actions7"><button onclick="moveShelf7(-1)" aria-label="上一本">‹</button><a href="#detail/${d.id}" onclick="event.preventDefault();pickBook7('${d.id}')">OPEN</a><button onclick="moveShelf7(1)" aria-label="下一本">›</button></div><div class="shelf-markers7">${referenceBooks.map((b,i)=>`<button class="${i===selected7?'active':''}" onclick="selectShelf7(${i})" aria-label="选中 ${esc(b.title)}"></button>`).join('')}</div></div></section>`;}
+function home7(){const d=referenceBooks[selected7];return `<section class="shelf7 shelf9"><div class="room9" aria-hidden="true"><div class="room-floor9"></div></div><div class="shelf-space7" tabindex="0" aria-label="滚动滚轮、左右滑动或使用方向键选书"><div class="shelf-ledge7"></div><div class="shelf-track7">${referenceBooks.map((b,i)=>`<button class="shelf-item7" data-index9="${i}" onclick="pickBook7('${b.id}')" aria-label="打开 ${esc(b.title)}">${volume7(b)}</button>`).join('')}</div></div><div class="shelf-caption7"><div class="shelf-title7"><small>${String(selected7+1).padStart(2,'0')} / ${referenceBooks.length}</small><div><h1>${d.title}</h1><p>${d.en}</p></div></div><div class="shelf-actions7"><button onclick="moveShelf7(-1)" aria-label="上一本">‹</button><a href="#detail/${d.id}" onclick="event.preventDefault();pickBook7('${d.id}')">OPEN</a><button onclick="moveShelf7(1)" aria-label="下一本">›</button></div><div class="shelf-markers7">${referenceBooks.map((b,i)=>`<button class="${i===selected7?'active':''}" onclick="selectShelf7(${i})" aria-label="选中 ${esc(b.title)}"></button>`).join('')}</div></div></section>`;}
 function selectShelf7(i){if(selecting9||entering9)return;const next=(i+referenceBooks.length)%referenceBooks.length;if(next===selected7)return;selecting9=true;const text=$('.shelf-title7');text?.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(9px)'}],{duration:210,easing:ease9,fill:'forwards'});selected7=next;$$('#app .shelf-item7').forEach(el=>shelfPose9(el,slot9(+el.dataset.index9)));$$('.shelf-markers7 button').forEach((b,j)=>b.classList.toggle('active',j===next));setTimeout(()=>{if(!text?.isConnected)return;const d=referenceBooks[next];text.innerHTML=`<small>${String(next+1).padStart(2,'0')} / ${referenceBooks.length}</small><div><h1>${d.title}</h1><p>${d.en}</p></div>`;text.getAnimations().forEach(a=>a.cancel());text.animate([{opacity:0,transform:'translateY(-9px)'},{opacity:1,transform:'translateY(0)'}],{duration:530,easing:ease9,fill:'forwards'});$('.shelf-actions7>a').href='#detail/'+d.id;$('.shelf-actions7>a').onclick=e=>{e.preventDefault();pickBook7(d.id)};},reduced()?0:210);setTimeout(()=>selecting9=false,reduced()?0:850);}
 function addDetailStage(html) {html=html.replace('<div class="detail-top7">', '<div class="detail-top7 detail-top9">');html=html.replace('<div class="detail-object7">', '<div class="detail-hero9"><div class="room9"><div class="room-floor9"></div></div><div class="detail-object7">');html=html.replace('</div><div class="detail-editorial7">','</div><button class="scroll-cue9" aria-label="向下阅读" onclick="document.querySelector(\'.detail-editorial7\').scrollIntoView({behavior:motion()})">↓</button></div><div class="detail-editorial7">');return html;};
 function drawDetailAngle9(){const canvas=$('.detail-object7 canvas');if(canvas){canvas.dataset.angle='-.43';canvas.dataset.tilt='.06';mesh8(canvas,doc(canvas.dataset.model8));}}
@@ -52,8 +52,23 @@ function openShelfFromSphere(){
   shelf.classList.remove('shelf-gather');
 }
 
+function onShelfWheel(event){
+  // Leave browser zoom and scrolling inside the search / introduction dialogs alone.
+  if(event.ctrlKey||event.metaKey||event.defaultPrevented||document.querySelector('dialog[open]'))return;
+  const delta=Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY;
+  if(!delta)return;
+  event.preventDefault();
+  moveShelf7(Math.sign(delta));
+}
+
+libraryRuntime.onBind(function bindShelfWheel(){
+  if(document.querySelector('#app .shelf9')){
+    document.addEventListener('wheel',onShelfWheel,{passive:false});
+  }
+},()=>document.removeEventListener('wheel',onShelfWheel));
+
 libraryRuntime.onBind(function bindShelfAndOrbit() {
-$$('#app .shelf-item7').forEach(el=>{shelfPose9(el,slot9(+el.dataset.index9));const c=el.querySelector('canvas');c.dataset.angle='.12';mesh8(c,doc(c.dataset.model8));});drawDetailAngle9();const meta=$('.detail-meta7');if(meta){meta.classList.add('reveal7');observer7.observe(meta);}const shelf=$('.shelf-space7');if(shelf){shelf.onwheel=e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey){e.preventDefault();moveShelf7(Math.sign(e.deltaX||e.deltaY))}};let tsx=0,tsy=0,tActive=false,tSwipe=false;const sec=shelf.closest('.shelf9');
+$$('#app .shelf-item7').forEach(el=>{shelfPose9(el,slot9(+el.dataset.index9));const c=el.querySelector('canvas');c.dataset.angle='.12';mesh8(c,doc(c.dataset.model8));});drawDetailAngle9();const meta=$('.detail-meta7');if(meta){meta.classList.add('reveal7');observer7.observe(meta);}const shelf=$('.shelf-space7');if(shelf){let tsx=0,tsy=0,tActive=false,tSwipe=false;const sec=shelf.closest('.shelf9');
   // Commit the final transforms before enabling ordinary book-to-book transitions.
   void sec.offsetWidth;
   sec.classList.add('shelf-placed');

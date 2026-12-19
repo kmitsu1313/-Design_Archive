@@ -463,7 +463,26 @@
       saved=saved.filter(id=>id!==button.dataset.id);const y=scrollY;render(true);window.scrollTo(0,y);persist('已从阅览台移除');
     }
   });
-  window.addEventListener('hashchange',()=>render());
+  let exitFade;
+  window.addEventListener('hashchange',()=>{
+    exitFade?.cancel();
+    exitFade=null;
+    const destination=location.hash;
+    const next=destination.slice(1).split('?')[0]||'home';
+    if(reduced||!route.startsWith('detail/')||!['home','about'].includes(next)){
+      render();
+      return;
+    }
+    // Fade the complete detail screen, including the book-coloured header and bottom bar.
+    const showShelf=()=>{if(location.hash===destination)render();};
+    if(document.startViewTransition){
+      document.startViewTransition(showShelf);
+    }else{
+      document.documentElement.classList.remove('book-color-root');
+      exitFade=document.body.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-out'});
+      exitFade.onfinish=showShelf;
+    }
+  });
   window.addEventListener('scroll',()=>scrollPositions.set(route,scrollY),{passive:true});
   history.scrollRestoration='manual';
   render();
