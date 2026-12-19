@@ -69,9 +69,9 @@
 /* Animate paint only. Books and the rotating collection stay live during the switch. */
 :root.theme-changing {
   /* Cross the low-contrast midpoint quickly, in step with the background. */
-  --theme-ink-timing: 1s cubic-bezier(.85,0,.15,1) .15s;
+  --theme-ink-timing: var(--theme-duration) cubic-bezier(.85,0,.15,1);
   --theme-colors: background-color var(--theme-duration) ease-in-out,
-    color var(--theme-ink-timing), border-color 1s ease-in-out;
+    color var(--theme-ink-timing), border-color var(--theme-duration) ease-in-out;
 }
 :root.theme-changing,
 :root.theme-changing body,

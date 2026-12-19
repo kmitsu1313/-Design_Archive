@@ -33,7 +33,7 @@
     const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
     // Animate only the current view, leaving page entry and book transitions alone.
     if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-      const duration = 1300;
+      const duration = 800;
       clearTimeout(motionTimer);
       root.style.setProperty('--theme-duration', duration + 'ms');
       root.classList.add('theme-changing');
