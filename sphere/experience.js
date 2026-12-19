@@ -25,6 +25,14 @@ function thumbnail(src) {
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let mode='intro',selected=null,yaw=-.8,pitch=-.1,last=0,start=0,transition=0,from=0,to=0,mix=0,drag=null,moved=false,ready=false,entryFocus={x:0,y:0},portalLeaving=false;
 let gestureUntil=0,sphereZoom=1,gestureEnabled=false;
+// Camera distance in sphere radii. Use the same projection for drawing and hand targeting.
+const cameraDistance=width=>width<650?2.05:3.15;
+const phoneLayout=matchMedia('(max-width: 760px)');
+function setSphereZoom(value){
+ const min=phoneLayout.matches ? .65 : .75;
+ sphereZoom=Math.max(min,Math.min(1.45,value));
+ wake();
+}
 const gestureFresh=()=>gestureEnabled||performance.now()<gestureUntil;
 const remote={active:false,lastAt:0,lastAttitude:null,deviceYaw:0,devicePitch:0,deviceRoll:0,calibrating:false};
 function shortestAngle(value){return ((value+180)%360+360)%360-180;}
@@ -150,20 +158,89 @@ let remoteContext='';
 function updateRemoteContext(){const context=dialog.open?'detail':mode;if(remoteContext===context)return;remoteContext=context;if(remote.lastAttitude)setRemoteBaseline(remote.lastAttitude);}
 window.addEventListener('drc:sphere-device-button',()=>{if(mode==='sphere'&&!dialog.open)window.dispatchEvent(new Event('drc:sphere-calibrate-request'));});
 window.addEventListener('drc:sphere-disconnected',()=>{remote.active=false;remote.lastAttitude=null;});
-window.addEventListener('pointermove',e=>{pointerX=(e.clientX/space.clientWidth-.5)*2;pointerY=(e.clientY/space.clientHeight-.5)*2;});document.documentElement.addEventListener('pointerleave',()=>{pointerX=pointerY=0;});space.addEventListener('wheel',e=>{if(mode==='category'){e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?space.clientHeight:1;
- scrollTarget-=e.deltaY*unit;scrollXTarget-=e.deltaX*unit;}},{passive:false});field.addEventListener('dragstart',e=>e.preventDefault());space.addEventListener('pointerdown',e=>{moved=false;if(!e.isPrimary||e.button!==0||mode==='intro')return;
+window.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'&&phoneLayout.matches)return;
+ pointerX=(e.clientX/space.clientWidth-.5)*2;
+ pointerY=(e.clientY/space.clientHeight-.5)*2;
+});
+document.documentElement.addEventListener('pointerleave',()=>{pointerX=pointerY=0;});
+space.addEventListener('wheel',e=>{if(mode==='category'){e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?space.clientHeight:1;
+ scrollTarget-=e.deltaY*unit;scrollXTarget-=e.deltaX*unit;}},{passive:false});
+field.addEventListener('dragstart',e=>e.preventDefault());
+
+const touches=new Map();
+let pinch=null;
+function separation(){
+ const [a,b]=touches.values();
+ return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y));
+}
+function startDrag(id,x,y){
+ drag={x,y,startX:x,startY:y,id};
+ space.classList.add('dragging');
+}
+space.addEventListener('pointerdown',e=>{
+ if(e.button!==0||mode==='intro'||(!e.isPrimary&&!touches.size))return;
+ if(e.pointerType==='touch'&&phoneLayout.matches&&mode==='sphere'&&!dialog.open){
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size>1){
+   // Keep ordinary taps on their tiles. Once pinching, neither finger may open a tile.
+   moved=true;
+   for(const id of touches.keys())space.setPointerCapture(id);
+   if(touches.size===2)pinch={distance:separation(),zoom:sphereZoom};
+   return;
+  }
+ }
+ if(!e.isPrimary)return;
+ moved=false;
  if(dialog.open){
   if(e.target.closest('.tile'))return;
   closeDetail();
   space.setPointerCapture(e.pointerId);
  }
 
- drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};space.classList.add('dragging');});window.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;if(mode==='category'){
- scrollXTarget+=dx;scrollTarget+=dy;
-
-}else{
- yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));
-}drag.x=e.clientX;drag.y=e.clientY;});function end(){drag=null;space.classList.remove('dragging');}window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
+ startDrag(e.pointerId,e.clientX,e.clientY);
+});
+window.addEventListener('pointermove',e=>{
+ const touch=touches.get(e.pointerId);
+ if(touch){
+  touch.x=e.clientX;touch.y=e.clientY;
+  if(pinch){
+   if(touches.size===2&&mode==='sphere'&&!dialog.open){
+    // Perspective already magnifies nearby tiles faster than the sphere as a whole.
+    setSphereZoom(pinch.zoom*Math.pow(separation()/pinch.distance,.65));
+   }
+   return;
+  }
+ }
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)moved=true;
+ if(mode==='category'){
+  scrollXTarget+=dx;scrollTarget+=dy;
+ }else{
+  yaw+=dx*.005;pitch=Math.max(-1,Math.min(1,pitch-dy*.004));
+ }
+ drag.x=e.clientX;drag.y=e.clientY;
+});
+function endDrag(){
+ touches.clear();pinch=null;drag=null;space.classList.remove('dragging');
+}
+function releasePointer(e){
+ if(touches.delete(e.pointerId)&&touches.size){
+  // Rebase on the remaining contacts, even when the primary finger lifted first.
+  if(touches.size===1){
+   pinch=null;
+   const [[id,p]]=touches;
+   startDrag(id,p.x,p.y);
+  }else if(touches.size===2)pinch={distance:separation(),zoom:sphereZoom};
+  return;
+ }
+ if(drag?.id===e.pointerId)endDrag();
+}
+window.addEventListener('pointerup',releasePointer);
+window.addEventListener('pointercancel',releasePointer);
+window.addEventListener('blur',endDrag);
+phoneLayout.addEventListener('change',endDrag);
 const groups=Object.fromEntries(Object.keys(data).map(type=>[type,items.filter(item=>item.type===type)]));
 const portal=$('#archiveNext'),ax=Math.sin(40*Math.PI/180),ay=Math.cos(40*Math.PI/180);
 function tiltPoint(q,ct,st){
@@ -225,7 +302,7 @@ function frame(now){
  if (!frameVisible || searchOpen) { parked=true; return; }
  if(!ready||document.hidden||portalLeaving)return;
  settling=false;
-if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),mob=w<650,camEnd=mob?1.5:3.15,R=M*.72,f=M*1.065,introTime=(now-start)*6.05/introDurationMs;
+if(!start)start=now;const dt=Math.min(40,now-(last||now));last=now;updateRemoteContext();const w=space.clientWidth,h=space.clientHeight,M=Math.min(w,h),camEnd=cameraDistance(w),R=M*.72,f=M*1.065,introTime=(now-start)*6.05/introDurationMs;
 const remoteFresh=remote.active&&now-remote.lastAt<=500;if(remote.active&&!remoteFresh){remote.active=false;remote.lastAttitude=null;}if(!reduced&&!dialog.open&&!drag&&!gestureFresh())clock+=dt;
 const smooth=1-Math.exp(-dt/180);
 if(!gestureEnabled){parallaxX+=(pointerX-parallaxX)*smooth;parallaxY+=(pointerY-parallaxY)*smooth;}
@@ -332,7 +409,7 @@ window.DRCSphere=Object.freeze({
  freezePan(){if(scrollXTarget===scrollX&&scrollTarget===scroll)return;scrollXTarget=scrollX;scrollTarget=scroll;wake();},
  targets(){
   if(!gestureReady()||dialog.open)return[];
-  const camera=Math.min(space.clientWidth,space.clientHeight)*.72*(space.clientWidth<650?1.5:3.15)/sphereZoom;
+  const camera=Math.min(space.clientWidth,space.clientHeight)*.72*cameraDistance(space.clientWidth)/sphereZoom;
   return items.flatMap((item,id)=>item.visible&&item.interactive&&!item.placeholder&&item.render?[{id,title:item.title,type:item.type,x:item.render.x,y:item.render.y,size:item.render.size,opacity:item.render.opacity,rank:item.rank||0,front:mode==='category'||item.render.depth<camera}]:[]);
  },
  focus:gestureFocus,
@@ -345,7 +422,7 @@ window.DRCSphere=Object.freeze({
   else return false;
   wake();return true;
  },
- zoom(factor){if(!gestureReady()||mode!=='sphere'||dialog.open||!Number.isFinite(factor)||factor<=0)return false;sphereZoom=Math.max(.75,Math.min(1.45,sphereZoom*factor));wake();return true;},
+ zoom(factor){if(!gestureReady()||mode!=='sphere'||dialog.open||!Number.isFinite(factor)||factor<=0)return false;setSphereZoom(sphereZoom*factor);return true;},
  confirm(id){
   if(!gestureReady()||dialog.open)return false;
   const item=Number.isInteger(id)?items[id]:null;
