@@ -18,6 +18,62 @@ async function setup(options={},origin=BASE){
  return {browser,page,errors};
 }
 const CLOUD='https://design-archive-ab5.pages.dev';
+test('mobile sphere pinch zoom stays on the sphere, preserves rotation and releases cleanly',async()=>{
+ const {browser,page,errors}=await setup({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ try{
+  await page.goto(BASE+'/sphere/index.html');
+  await page.waitForFunction(()=>window.DRCSphere?.getState().ready);
+  const session=await page.context().newCDPSession(page);
+  const touch=async(type,points=[])=>{
+   await session.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({id,x,y}))});
+   // Chrome can coalesce the pointer events until the next animation frame.
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  };
+  const state=()=>page.evaluate(()=>DRCSphere.getState());
+  const start=await state();
+  const tile=await page.evaluate(()=>DRCSphere.targets().find(t=>t.x>60&&t.x<330&&t.y>140&&t.y<620));
+  const x=Math.round(tile.x),y=Math.round(tile.y);
+  await touch('touchStart',[[x,y],[x,y+150]]);
+  await touch('touchMove',[[x,y+65],[x,y+85]]);
+  assert.equal((await state()).zoom,.65);
+  await touch('touchMove',[[x,y-50],[x,y+220]]);
+  assert.equal((await state()).zoom,1.45);
+  await touch('touchEnd');
+  const after=await state();
+  assert.equal(after.mode,'sphere');
+  assert.equal(after.yaw,start.yaw);
+  assert.equal(after.pitch,start.pitch);
+  assert.ok(after.ready);
+  assert.equal(await page.evaluate(()=>visualViewport.scale),1);
+
+  await touch('touchStart',[[100,400],[290,400]]);
+  await touch('touchMove',[[135,400],[255,400]]);
+  await touch('touchCancel');
+  const cancelled=await state();
+  assert.ok(cancelled.ready&&cancelled.zoom<after.zoom);
+  await touch('touchStart',[[110,430]]);
+  await touch('touchMove',[[135,435]]);
+  await touch('touchMove',[[160,440]]);
+  await page.waitForTimeout(160);
+  await touch('touchEnd');
+  assert.ok((await state()).yaw>start.yaw);
+  assert.equal((await state()).zoom,cancelled.zoom);
+  // A fresh tap after the pinch should still open a category.
+  const point=await page.evaluate(()=>DRCSphere.targets().filter(t=>t.front).sort((a,b)=>b.size-a.size).find(t=>t.x>50&&t.x<340&&t.y>140&&t.y<760&&
+    document.elementFromPoint(t.x,t.y)?.closest('.tile')));
+  await page.touchscreen.tap(point.x,point.y);
+  await page.waitForFunction(()=>DRCSphere.getState().mode==='category'&&DRCSphere.getState().ready);
+  await touch('touchStart',[[110,410],[280,410]]);
+  await touch('touchMove',[[165,410],[225,410]]);
+  await touch('touchEnd');
+  assert.equal((await state()).zoom,cancelled.zoom);
+  await page.locator('#back').tap();
+  await page.waitForFunction(()=>DRCSphere.getState().mode==='sphere'&&DRCSphere.getState().ready);
+  assert.equal((await state()).zoom,cancelled.zoom);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
 async function portal(page,query=''){
  await page.goto(CLOUD+'/'+query);
  const child=page.frame({url:/\/sphere\/index\.html/});

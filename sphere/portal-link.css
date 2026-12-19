@@ -24,7 +24,7 @@
 /* Persistent, blend-through navigation. Dimensions and colour match the library mark. */
 .invert-ui{position:fixed;z-index:22000;color:#afa9a5;mix-blend-mode:difference;background:transparent}
 .sphere-brand{left:3.1%;top:54px;transform:translateY(-50%);display:block;width:clamp(253px,16.33vw,356.5px);aspect-ratio:1710/210;line-height:0}
-.sphere-brand svg{width:100%;height:100%;display:block;fill:currentColor}
+.sphere-brand .mcda-logo{width:100%;height:100%;display:block;background:currentColor;-webkit-mask:url("../library/assets/mcda-logo.svg") center/contain no-repeat;mask:url("../library/assets/mcda-logo.svg") center/contain no-repeat}
 .sphere-menu{right:3.1%;top:34px;width:40px;display:flex;flex-direction:column;align-items:center}
 .sphere-menu button{display:grid;place-items:center;width:40px;height:40px;border:0;padding:6px;color:inherit;background:transparent;cursor:pointer}
 .sphere-menu svg{width:28px;height:28px;display:block}.menu-options{display:flex;flex-direction:column;gap:3px;padding-top:4px;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .22s,transform .22s,visibility .22s}
@@ -32,6 +32,57 @@
 #detailMedia{background:transparent}#detailMedia img{mix-blend-mode:multiply;background:transparent}
 .tile{visibility:hidden;contain:layout style;appearance:none;-webkit-appearance:none}
 @media(max-width:800px){.sphere-brand{width:207px}}@media(max-width:600px){.sphere-brand{width:195.5px;left:5%;top:42px}.sphere-menu{right:5%;top:22px}}
+/* Leave room for the three navigation buttons. The monogram occupies the first 1020 units of the SVG. */
+@media(max-width:369px){
+  .sphere-brand{width:118px;aspect-ratio:1020/210}
+  .sphere-brand .mcda-logo{-webkit-mask-position:left center;mask-position:left center;-webkit-mask-size:auto 100%;mask-size:auto 100%}
+}
+
+/* Keep the full sphere viewport for dragging, with an opaque header above the tiles. */
+@media(max-width:760px){
+  body{--mobile-header:80px}
+  body::before{
+    content:"";position:fixed;inset:0 0 auto;height:var(--mobile-header);
+    box-sizing:border-box;background:#fff;border-bottom:1px solid #e4e5e0;z-index:21999;
+  }
+  body > .invert-ui{color:#303330;mix-blend-mode:normal}
+  body > .sphere-brand{top:calc(var(--mobile-header) / 2)}
+  body > .drc-navigation.invert-ui{top:calc(var(--mobile-header) / 2 - 20px)!important;color:#303330}
+}
+@media(min-width:620px) and (max-width:760px){
+  body{--mobile-header:90px}
+}
+@media(max-width:760px){
+  /* The collection trigger is the first in-flow button in the mobile nav. */
+  .drc-navigation.invert-ui .category-strip{
+    position:absolute;left:0;right:auto;top:calc(var(--mobile-header) / 2 + 20px);
+    flex-direction:column;align-items:center;gap:4px;width:40px;max-width:none;
+    box-sizing:content-box;padding:4px 6px 8px;margin-left:-6px;
+    background:#fff;border-radius:0 0 10px 10px;box-shadow:0 4px 10px #0001;
+    clip-path:inset(0 -14px 100% -64px);
+  }
+  .drc-navigation.invert-ui.collection-open .category-strip{
+    clip-path:inset(0 -14px -16px -64px);
+  }
+  .drc-navigation.invert-ui .category-strip button{transform:translateY(-10px)}
+  .drc-navigation.invert-ui.collection-open .category-strip button{transform:translateY(0)}
+  .drc-navigation.invert-ui .category-strip .nav-label{
+    top:50%;left:auto;right:calc(100% + 10px);transform:translateY(-50%);
+    background:#fff;border-radius:5px;padding:4px 8px;
+  }
+  .drc-navigation.invert-ui .category-strip .nav-label::before{display:none}
+}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){
+  .drc-navigation.invert-ui .category-strip{
+    transition:clip-path .28s ease,opacity .2s,visibility .28s;
+  }
+  .drc-navigation.invert-ui .category-strip button{
+    transition:opacity .18s,transform .24s ease-out;
+  }
+  .drc-navigation.invert-ui.collection-open .category-strip button{
+    transition-delay:calc(var(--i) * 40ms);
+  }
+}
 
 /* 全站隐藏滚动条：保留滚动能力，仅隐藏滚动条视觉，避免破坏排版 */
 html{scrollbar-width:none}

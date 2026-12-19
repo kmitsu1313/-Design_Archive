@@ -190,7 +190,7 @@
         if(route.page==='space')scene.focusTarget();else pages[route.page].focus({preventScroll:true});
       }
     }
-    document.title=(route.preview?currentItem.title:({space:'首页',search:'图书检索',case:'详情',about:'关于',contact:'联系'}[route.page]))+' — 文献研究中心';
+    document.title=(route.preview?currentItem.title:({space:'首页',search:'图书检索',case:'详情',about:'关于',contact:'联系'}[route.page]))+' — 中国近现代设计文献中心';
     requestAnimationFrame(updateCursor);
   }
   function updateCursor(){

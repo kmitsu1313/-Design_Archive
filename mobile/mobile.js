@@ -31,7 +31,7 @@
   window.addEventListener('archive:spine-open',event=>{spineEntry=event.detail?.id||'';});
   const categories = ['全部','工业设计','视觉文化','设计研究'];
   const theme = b => ['informing','flowers','nation'].includes(b.id) ? '视觉文化' : ['science','research','museum','wendao','concept'].includes(b.id) ? '设计研究' : '工业设计';
-  const footer = () => '<footer class="archive-footer">ECNU & CDDC<br>DESIGN DOCUMENTATION RESEARCH CENTER / 2026</footer>';
+  const footer = () => '<footer class="archive-footer">ECNU & MCDA<br>Modern Chinese Design Archives / 2026</footer>';
 
   function bookTheme(b) {
     document.body.classList.toggle('book-color-mode',!!b);
@@ -67,11 +67,14 @@
   function introduction() {
     const ids=['hongqi','wendao','concept','industry','shanghai','museum','informing','science','research','nation'];
     const heights=[77,86,64,78,96,72,88,100,80,84];
-    const tilts=[2,2,0,0,0,0,0,0,-6,-5];
-    const rows=[['机构','华东师范大学设计学院<br>中国近现代设计文献研究中心'],['研究视野','以设计文献为线索，连接器物、图像与社会生活，理解中国近现代设计的历史经验。'],['文献与实践','从工业产品、广告与宣传画到造型手稿，让出版、研究与展示形成持续的对话。'],['数字阅览','以数字化整理和多模态交互，为文献建立新的阅读入口，在材料之间发现关联。']];
-    return `<section class="research-center" aria-labelledby="center-title"><div class="center-introduction"><header class="center-heading"><h2 id="center-title">关于研究中心</h2><span>INTRODUCTION</span></header><dl class="center-rows">${rows.map(([label,copy])=>`<div class="intro-row" data-intro-reveal><dt>${label}</dt><dd>${copy}</dd></div>`).join('')}</dl></div><div class="spine-scene"><div class="spine-group" aria-label="轻触书脊，打开图书">${ids.map((id,i)=>{
+    // Match the desktop introduction. Only the shared height of converging spines needs clearance.
+    const angles=[2,2,0,0,0,0,0,0,-6,-5].map(tilt=>tilt*.45);
+    const slopes=angles.map(angle=>Math.tan(angle*Math.PI/180));
+    const rows=[['机构','华东师范大学设计学院<br>中国近现代设计文献中心<br><span lang="en">Modern Chinese Design Archives</span>'],['研究视野','以设计文献为线索，连接器物、图像与社会生活，理解中国近现代设计的历史经验。'],['文献与实践','从工业产品、广告与宣传画到造型手稿，让出版、研究与展示形成持续的对话。'],['数字阅览','以数字化整理和多模态交互，为文献建立新的阅读入口，在材料之间发现关联。']];
+    return `<section class="research-center" aria-labelledby="center-title"><div class="center-introduction"><header class="center-heading"><h2 id="center-title">关于文献中心</h2><span lang="en">ABOUT MCDA</span></header><dl class="center-rows">${rows.map(([label,copy])=>`<div class="intro-row" data-intro-reveal><dt>${label}</dt><dd>${copy}</dd></div>`).join('')}</dl></div><div class="spine-scene"><div class="spine-group" aria-label="轻触书脊，打开图书">${ids.map((id,i)=>{
       const b=books.find(b=>b.id===id),w=b.width*b.split;
-      return `<a href="#detail/${id}" class="spine-book" data-book-id="${id}" style="--spine-height:${heights[i]}%;--spine-ratio:${w/b.height};--lean:${tilts[i]}deg" aria-label="翻开 ${esc(b.title)}"><span class="spine-texture"><svg viewBox="0 0 ${w} ${b.height}" preserveAspectRatio="none" aria-hidden="true"><image href="../library/assets/books/thumbs/book-${b.cover}.webp" width="${b.width}" height="${b.height}"/></svg></span></a>`;
+      const clearance=i===0?0:Math.min(heights[i-1],heights[i])*Math.max(0,slopes[i-1]-slopes[i]);
+      return `<a href="#detail/${id}" class="spine-book" data-book-id="${id}" style="--spine-height:${heights[i]}%;--spine-ratio:${w/b.height};--lean:${angles[i]}deg;--spine-clearance:${clearance}cqh" aria-label="翻开 ${esc(b.title)}"><span class="spine-texture"><svg viewBox="0 0 ${w} ${b.height}" preserveAspectRatio="none" aria-hidden="true"><image href="../library/assets/books/thumbs/book-${b.cover}.webp" width="${b.width}" height="${b.height}"/></svg></span></a>`;
     }).join('')}</div><p class="spine-hint"><span aria-hidden="true">＋</span>轻触书脊，翻开一本书</p></div></section>`;
   }
   function bindIntroduction() {
@@ -397,7 +400,7 @@
     bookTheme(b);
     main.innerHTML=route==='home'?home():route==='library'?library():route==='desk'?desk():detail(b,enterIntroduction);
     navigation();
-    document.title=b?`${b.title} / DRC`:`${({home:'首页',library:'书库',desk:'阅览台'})[route]} / 设计文献研究中心`;
+    document.title=b?`${b.title} / MCDA`:`${({home:'首页',library:'书库',desk:'阅览台'})[route]} / 中国近现代设计文献中心`;
     if(route==='home'){bindShelf();bindIntroduction();}
     window.ArchiveBookRenderer.observe(main);
     if(b) bindDetailModel(b,enterIntroduction);
@@ -460,7 +463,26 @@
       saved=saved.filter(id=>id!==button.dataset.id);const y=scrollY;render(true);window.scrollTo(0,y);persist('已从阅览台移除');
     }
   });
-  window.addEventListener('hashchange',()=>render());
+  let exitFade;
+  window.addEventListener('hashchange',()=>{
+    exitFade?.cancel();
+    exitFade=null;
+    const destination=location.hash;
+    const next=destination.slice(1).split('?')[0]||'home';
+    if(reduced||!route.startsWith('detail/')||!['home','about'].includes(next)){
+      render();
+      return;
+    }
+    // Fade the complete detail screen, including the book-coloured header and bottom bar.
+    const showShelf=()=>{if(location.hash===destination)render();};
+    if(document.startViewTransition){
+      document.startViewTransition(showShelf);
+    }else{
+      document.documentElement.classList.remove('book-color-root');
+      exitFade=document.body.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-out'});
+      exitFade.onfinish=showShelf;
+    }
+  });
   window.addEventListener('scroll',()=>scrollPositions.set(route,scrollY),{passive:true});
   history.scrollRestoration='manual';
   render();
