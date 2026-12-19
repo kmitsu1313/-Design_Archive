@@ -1,0 +1,77 @@
+/* Reserve room for the three touch targets without reducing their hit areas. */
+.site-header .theme-toggle { flex: 0 0 44px; }
+.site-header .brand { margin-right: 8px; }
+@media (max-width: 359px) {
+  .site-header .brand { flex: 0 1 118px; overflow: hidden; }
+  .site-header .brand img { flex: none; width: 198px; max-width: none; }
+  .site-header .brand,
+  .book-color-mode .site-header .brand {
+    -webkit-mask-position: left center;
+    mask-position: left center;
+    -webkit-mask-size: 198px auto;
+    mask-size: 198px auto;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: var(--ui-page);
+  --ink: var(--ui-text);
+  --muted: var(--ui-muted);
+  --line: var(--ui-line);
+  --soft: var(--ui-panel);
+}
+:root[data-theme="dark"] :is(.site-header, .bottom-nav) { background: rgb(17 18 20 / 96%); }
+:root[data-theme="dark"] .site-header .brand {
+  background: var(--ui-text);
+  -webkit-mask-image: url("../library/assets/mcda-logo.svg");
+  mask-image: url("../library/assets/mcda-logo.svg");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+@media (min-width: 360px) {
+  :root[data-theme="dark"] .site-header .brand {
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+}
+:root[data-theme="dark"] .site-header .brand img { opacity: 0; }
+:root[data-theme="dark"] .skip,
+:root[data-theme="dark"] .timeline-rule::after { background: var(--ui-panel); }
+:root[data-theme="dark"] :is(.home-heading h1, .home-shelf .shelf-caption h2, .bottom-nav a.active,
+  .center-heading h2, .intro-row dt, .timeline-years button[aria-pressed="true"]) { color: var(--ui-text); }
+:root[data-theme="dark"] :is(.home-heading h1 span, .home-heading .tiny, .home-shelf .shelf-caption .eyebrow,
+  .home-shelf .shelf-caption p, .bottom-nav a, .archive-footer, .search-form svg,
+  .center-heading > span, .spine-hint, .spine-hint > span) { color: var(--ui-muted); }
+:root[data-theme="dark"] .home-shelf { border-color: var(--ui-line); }
+:root[data-theme="dark"] .home-shelf .shelf-pagination > button { color: var(--ui-copy); }
+:root[data-theme="dark"] .shelf-dots i { background: var(--ui-rule); }
+:root[data-theme="dark"] .shelf-dots i.active { background: var(--ui-text); }
+:root[data-theme="dark"] .research-center { background: var(--ui-page); color: var(--ui-text); }
+:root[data-theme="dark"] .intro-row::before { background: var(--ui-line); }
+:root[data-theme="dark"] .intro-row dd { color: var(--ui-copy); }
+:root[data-theme="dark"] :is(.home-shelf .open-book, .button.outline) {
+  background: transparent;
+  color: var(--ui-text);
+  border-color: var(--ui-rule);
+}
+:root[data-theme="dark"] :is(.button:not(.outline), .chip[aria-pressed="true"],
+  .library-view-switch button[aria-pressed="true"], .desk-count, #toast) {
+  color: var(--ui-page);
+  background: var(--ui-text);
+  border-color: var(--ui-text);
+}
+:root[data-theme="dark"] .sort option { background: var(--ui-panel); }
+
+/* Match the incoming backdrop to the page during the book-opening transition. */
+:root[data-theme="dark"] .spine-transition-backdrop { background: var(--ui-page); }
+:root[data-theme="dark"].book-color-root,
+:root[data-theme="dark"] .book-color-mode,
+:root[data-theme="dark"] .book-color-mode #main > div:first-child {
+  --book-paper: var(--ui-page) !important;
+  --book-ink: var(--ui-text) !important;
+  --book-rule: var(--ui-line) !important;
+  --book-muted: var(--ui-muted) !important;
+  --book-soft: var(--ui-panel) !important;
+}

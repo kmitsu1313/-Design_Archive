@@ -1,22 +1,9 @@
 /* Browser acceptance tests use real site files and synthetic SDK packets.
    They verify DOM/rendering, not physical Leap tracking quality. */
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const ROOT=path.resolve(__dirname,'..'),BASE='http://127.0.0.1:8080';
-const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+const {setup,ROOT,BASE,MIME}=require('./browser-fixture.cjs');
 const fingers={open:[true,true,true,true,true],fist:[false,false,false,false,false],index:[false,true,false,false,false]};
 function hand(pose='open',x=0,y=260,id=1){return {id,type:'right',palmPosition:[x,y,0],palmNormal:[0,-1,0],grabStrength:pose==='fist'?1:0,pinchStrength:0,extendedFingers:fingers[pose]};}
-async function setup(options={},origin=BASE){
- const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']});
- const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce',...options}),errors=[];
- page.on('pageerror',e=>errors.push(e.message));
- await page.route(origin+'/**',async route=>{
-  const pathname=decodeURIComponent(new URL(route.request().url()).pathname),file=path.resolve(ROOT,'.'+(pathname==='/'?'/index.html':pathname));
-  try{if(!file.startsWith(ROOT+path.sep))throw Error('outside');await route.fulfill({status:200,contentType:MIME[path.extname(file)]||'application/octet-stream',body:await fs.readFile(file)});}
-  catch{await route.fulfill({status:404,body:'Unavailable fixture'});}
- });
- return {browser,page,errors};
-}
 const CLOUD='https://design-archive-ab5.pages.dev';
 test('mobile sphere pinch zoom stays on the sphere, preserves rotation and releases cleanly',async()=>{
  const {browser,page,errors}=await setup({viewport:{width:390,height:844},isMobile:true,hasTouch:true});

@@ -1,0 +1,79 @@
+/* The three interactive books share a directory and an SVG narrative stage.
+   Change the reading surface and type, never the image layers or focus mask. */
+.archive-return10 ~ .theme-toggle {
+  position: fixed;
+  top: 22px;
+  right: 24px;
+  z-index: 10000;
+  border-radius: 50%;
+  background: #ffffffb8;
+  color: #50565a;
+  backdrop-filter: blur(12px);
+}
+@media (max-width: 760px) {
+  .directory-heading13 { max-width: calc(100vw - 146px); }
+  .archive-return10 ~ .theme-toggle { right: 14px; }
+}
+:root[data-theme="dark"] {
+  --paper: var(--ui-page);
+  --line: var(--ui-line);
+  --red: #efb6ab;
+  background: var(--ui-page) !important;
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] #chapter-cover,
+:root[data-theme="dark"] #chapter-cover.leaving {
+  background: var(--ui-page) !important;
+  color: var(--ui-copy);
+}
+:root[data-theme="dark"] body::before,
+:root[data-theme="dark"] #chapter-cover::before { opacity: .035; }
+:root[data-theme="dark"] #chapter-cover .chapter-strip { background: transparent; }
+:root[data-theme="dark"] :is(.archive-return10, body > .theme-toggle, #info-card, .directory-hint13, #nodes, #hqm-progress) {
+  background: var(--ui-glass);
+  color: var(--ui-copy);
+  border-color: var(--ui-line);
+}
+:root[data-theme="dark"] :is(dialog, #ms-source, #chapter-dialog) {
+  color: var(--ui-copy);
+  background: var(--ui-panel);
+}
+:root[data-theme="dark"] :is(.directory-heading13, #info-card strong, #chapter-content h3,
+  #nodes button.active, #next-section, #current-year, #directory-return) { color: var(--ui-text); }
+:root[data-theme="dark"] :is(.directory-heading13 p, .directory-hint13 p, #info-card p, #info-card small,
+  #chapter-content small, #chapters button, #chapters button span, #years button, #position,
+  .ms-source-controls button, #ms-source-open, output, small) { color: var(--ui-muted); }
+:root[data-theme="dark"] :is(#chapters button.selected, #years button.passed, #car,
+  #chapter-content h2, #chapter-content button) { color: var(--red); }
+:root[data-theme="dark"] :is(#chapter-content article, #chapter-content button) { border-color: var(--ui-rule); }
+:root[data-theme="dark"] :is(.rail, #nodes button) { background: var(--ui-rule); }
+:root[data-theme="dark"] #travel { background: var(--ui-text) !important; }
+:root[data-theme="dark"] #years button.passed::before,
+:root[data-theme="dark"] #nodes button.active { background: var(--red); }
+:root[data-theme="dark"] #copy .copy-glow { fill: var(--ui-page); }
+:root[data-theme="dark"] #copy text { fill: var(--ui-text); }
+:root[data-theme="dark"] #copy text:is([fill="#944b35"],[fill="#bd4732"],[fill="#b84732"],[fill="#cd4933"],[fill="#620a20"],[fill="#ef2924"]),
+:root[data-theme="dark"] body #date { fill: var(--red) !important; }
+:root[data-theme="dark"] .image-caption { fill: var(--ui-copy); }
+:root[data-theme="dark"] #chapter-link path { stroke: var(--red); }
+:root[data-theme="dark"] :is(#pictures [data-image="friendship"], #ghosts [data-ghost="friendship"]) {
+  mix-blend-mode: normal;
+}
+
+/* Mobile story layouts */
+:root[data-theme="dark"] :is(#hq-mobile, #mobile-story, #mobile-story output, .hqm-scene.hqm-spread) {
+  background: var(--ui-page);
+  color: var(--ui-copy);
+}
+:root[data-theme="dark"] :is(.hqm-head h1, .hqm-scene h2, #mobile-story h1, #mobile-story h2) { color: var(--ui-text); }
+:root[data-theme="dark"] :is(.hqm-scene > p, #mobile-story figcaption, #mobile-story small) { color: var(--ui-copy); }
+:root[data-theme="dark"] :is(.hqm-head p, .hqm-scene figcaption, .hqm-tip, .hqm-scene.hqm-quote > p.hqm-note) {
+  color: var(--ui-muted) !important;
+}
+:root[data-theme="dark"] :is(.hqm-year, .hqm-kicker, .hqm-prog-year, .hqm-scene.hqm-quote > p) {
+  color: var(--red) !important;
+}
+:root[data-theme="dark"] .hqm-scene figure { background: var(--ui-panel); }
+:root[data-theme="dark"] :is(#mobile-story section, #mobile-story button, #mobile-story output) {
+  border-color: var(--ui-line);
+}

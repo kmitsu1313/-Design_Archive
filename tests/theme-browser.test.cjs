@@ -1,0 +1,151 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {setup, BASE} = require('./browser-fixture.cjs');
+
+const dark = 'rgb(17, 18, 20)';
+const surface = locator => locator.evaluate(node => getComputedStyle(node).backgroundColor);
+
+test('theme persists across reload and follows the sphere, About and shelf without changing selection', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE);
+    const sphere = page.frameLocator('#sphere');
+    const toggle = sphere.getByRole('button', {name:'切换到深色模式'});
+    await toggle.press('Enter');
+    assert.equal(await surface(page.locator('body')), dark);
+    await page.reload();
+    await sphere.getByRole('button', {name:'切换到浅色模式'}).waitFor();
+    assert.equal(await surface(sphere.locator('body')), dark);
+    await sphere.locator('.sphere-brand').click();
+    const about = page.frameLocator('#introduction').locator('#center-introduction[open]');
+    await about.waitFor();
+    assert.equal(await surface(about), dark);
+    await about.locator('.introduction-close').click();
+    await page.locator('#sphere.active').waitFor();
+    await sphere.locator('[data-action="collection"]').click();
+    await sphere.locator('[data-category="books"]').click();
+    const shelf = page.frameLocator('#library.active');
+    const chosen = shelf.locator('.shelf-item7.chosen');
+    await chosen.waitFor();
+    assert.equal(await surface(shelf.locator('.shelf9')), dark);
+    await shelf.getByRole('button', {name:'下一本'}).click();
+    const selected = await chosen.getAttribute('data-index9');
+    await shelf.getByRole('button', {name:'切换到浅色模式'}).click();
+    assert.equal(await chosen.getAttribute('data-index9'), selected);
+    await shelf.locator('[data-action="planet"]').click();
+    await toggle.waitFor();
+    assert.equal(await surface(sphere.locator('body')), 'rgb(255, 255, 255)');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('narrow mobile toolbar fits, including when storage is blocked', async () => {
+  const {browser, page, errors} = await setup({viewport:{width:320,height:768},isMobile:true,hasTouch:true});
+  try {
+    await page.addInitScript(() => Object.defineProperty(window,'localStorage',{
+      get(){throw new DOMException('Blocked','SecurityError');}
+    }));
+    await page.goto(BASE);
+    const sphere = page.frameLocator('#sphere');
+    const theme = sphere.locator('.theme-toggle');
+    await theme.tap();
+    const bounds = await sphere.locator('.sphere-brand, .drc-navigation > button').evaluateAll(
+      nodes => nodes.map(node => node.getBoundingClientRect().toJSON())
+    );
+    assert.equal(bounds.length,5);
+    assert.ok(bounds.every((r,i) => r.left >= (i ? bounds[i-1].right : 0) && r.right <= 320));
+    await sphere.locator('[data-action="collection"]').tap();
+    await sphere.locator('[data-category="books"]').tap();
+    const mobile = page.frameLocator('#library.active');
+    const second = mobile.getByRole('button', {name:'切换到浅色模式'});
+    await second.waitFor();
+    assert.equal(await surface(mobile.locator('body')), dark);
+    await second.tap();
+    await mobile.locator('.sphere-link').tap();
+    await sphere.getByRole('button', {name:'切换到深色模式'}).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('changing the theme leaves the selected gallery item and its preview open', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE + '/sphere/index.html');
+    await page.waitForFunction(() => window.DRCSphere?.getState().ready);
+    await page.locator('[data-action="collection"]').click();
+    await page.locator('.category-strip [data-category="images"]').click();
+    await page.waitForFunction(() => DRCSphere.getState().mode === 'category' && DRCSphere.getState().ready);
+    await page.evaluate(() => DRCSphere.confirm(DRCSphere.targets()[0].id));
+    const card = page.locator('#detail[open]');
+    await card.waitFor();
+    const title = await card.locator('h1').textContent();
+    await page.locator('.theme-toggle').click();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    assert.equal(await page.evaluate(() => DRCSphere.getState().mode), 'detail');
+    assert.equal(await card.locator('h1').textContent(),title);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('a book opened in dark mode recovers its own palette without replacing the reader', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE + '/library/desktop.html#detail/wendao');
+    const body = page.locator('body');
+    const original = await surface(body);
+    await page.locator('.drc-navigation .theme-toggle').click();
+    await page.locator('.detail-object7 canvas').first().click();
+    const reader = page.locator('#hongqi-reader-overlay');
+    await reader.getByText('再次点击书本，翻开阅读').waitFor();
+    await reader.locator('.hk-original-model').click();
+    await reader.locator('[data-hk-zoom]').waitFor();
+    const model = await reader.locator('.hk-original-model').elementHandle();
+    assert.equal(await surface(reader),dark);
+    await reader.locator('.theme-toggle').click();
+    assert.equal(await surface(reader),original);
+    assert.ok(await model.evaluate(node => node.isConnected));
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('compact desktop toolbars leave every theme and layout control clickable after resizing', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE + '/library/desktop.html#home');
+    const menu = page.locator('[data-action="collection"]');
+    const toggle = page.locator('.theme-toggle');
+    for (const width of [1040, 810, 761]) {
+      await page.setViewportSize({width, height:820});
+      await menu.click();
+      await page.locator('.category-strip').waitFor();
+      await page.locator('.layout-picker > button').hover();
+      await page.locator('.category-strip').waitFor({state:'hidden'});
+      await page.locator('.layout-options a[href="#shelf"]').click({trial:true});
+      await toggle.click({trial:true});
+      const rect = await toggle.boundingBox();
+      assert.ok(rect.x + rect.width <= width);
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the three interactive books inherit the theme and can switch back independently', async () => {
+  const {browser, page, errors} = await setup();
+  try {
+    await page.goto(BASE + '/sphere/index.html');
+    await page.locator('.theme-toggle').click();
+    for (const path of ['wendao/index', 'hongqi-revised/index', 'minsheng/index', 'minsheng/mobile']) {
+      if (path.endsWith('mobile')) await page.setViewportSize({width:375,height:812});
+      await page.goto(BASE + '/library/' + path + '.html');
+      const control = page.locator('.theme-toggle');
+      await control.waitFor();
+      const panel = page.locator(path.endsWith('mobile') ? 'body' : '#chapter-cover');
+      assert.equal(await surface(panel), dark);
+      await control.click();
+      assert.notEqual(await surface(panel), dark);
+      await control.click();
+      assert.equal(await surface(panel), dark);
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

@@ -71,12 +71,16 @@ async function mount(model){if(active)return;const config=books[current.split('?
 const legacyPointers={};try{canvas.onpointercancel?.();}catch{}for(const key of ['onpointerdown','onpointermove','onpointerup','onpointercancel']){legacyPointers[key]=canvas[key];canvas[key]=null;}
 const overlay=document.createElement('section');overlay.id='hongqi-reader-overlay';
 overlay.style.setProperty('--detail-shadow',getComputedStyle(model).filter);
-overlay.setAttribute('role','region');overlay.setAttribute('aria-label',config.title+'翻书阅读');overlay.style.setProperty('--hk-bg',getComputedStyle(document.body).getPropertyValue('--detail-bg9')||book.bg);overlay.style.setProperty('--hk-ink',getComputedStyle(document.body).getPropertyValue('--detail-ink9')||book.ink);
+overlay.setAttribute('role','region');overlay.setAttribute('aria-label',config.title+'翻书阅读');
+// Retain the native book colours when opening the reader in dark mode.
+overlay.style.setProperty('--hk-bg',book.bg);
+overlay.style.setProperty('--hk-ink',book.ink);
 overlay.innerHTML='<div class="hk-topline"><button type="button" data-hk-close>← 返回书籍介绍</button><span>11 / DESIGN LITERATURE</span></div><div class="hk-reader-title" hidden><button type="button" data-hk-zoom>放大阅读 ↗</button></div><div class="hk-model-stage"></div><button class="hk-page hk-prev" aria-label="上一页" hidden><svg viewBox="0 0 24 32" aria-hidden="true"><path d="M7 3 20 16 7 29 2 24 10 16 2 8Z" fill="currentColor"/></svg></button><button class="hk-page hk-next" aria-label="下一页" hidden><svg viewBox="0 0 24 32" aria-hidden="true"><path d="M7 3 20 16 7 29 2 24 10 16 2 8Z" fill="currentColor"/></svg></button><p class="hk-reader-hint" role="status">正在准备原书内页</p><div class="hk-reader-footer" hidden><nav class="hk-chapter-links" aria-label="阅读章节"></nav><p class="hk-page-source"></p><div class="hk-reader-bottom"><span class="hk-spread-count"></span><button type="button" data-hk-fold>合上书籍</button></div></div><a class="hk-interactive-link" href="hongqi-revised/index.html" hidden>进入红旗交互阅读 ↗</a><dialog class="hk-zoom"><button class="hk-zoom-close" aria-label="关闭放大阅读">×</button><div class="hk-zoom-pages"></div></dialog>';
 if (mobile()) {
   // Keep the zoom control in the same row as Back, clear of the chapter and page controls.
   overlay.querySelector('.hk-topline').append(overlay.querySelector('.hk-reader-title'));
 }
+window.MCDATheme?.mount(overlay.querySelector('.hk-topline'));
 overlay.querySelector('.hk-topline span').textContent=config.code+' / DESIGN LITERATURE';const interactive=overlay.querySelector('.hk-interactive-link');interactive.href=config.target;interactive.textContent='进入'+(config.id==='minsheng'?'民生设计':config.title)+'交互阅读 ↗';if(config.id==='wendao'){let leaving=false;interactive.onclick=async event=>{event.preventDefault();if(leaving)return;leaving=true;if(!reduced()&&document.body.animate){leavingFade=document.body.animate([{opacity:1},{opacity:0}],{duration:320,easing:'ease-in-out',fill:'forwards'});await leavingFade.finished.catch(()=>{});}location.href=config.target;};}document.body.append(overlay);const stage=overlay.querySelector('.hk-model-stage');stage.append(model);model.classList.add('hk-original-model');Object.assign(model.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',margin:0,aspectRatio:'auto'});const scroll=window.scrollY;document.body.classList.add('hk-reader-active');
 const canvasOriginalStyle=canvas.getAttribute('style');
 if (!reduced()) {
