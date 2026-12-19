@@ -62,7 +62,7 @@
 }
 .theme-toggle:focus-visible .theme-label { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: no-preference) {
-  .theme-toggle svg { transition: transform .6s cubic-bezier(.22,1,.36,1); }
+  .theme-toggle svg { transition: transform .3s cubic-bezier(.22,1,.36,1); }
   .theme-label { transition: opacity .2s, transform .2s; }
 }
 
