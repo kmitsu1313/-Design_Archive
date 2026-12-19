@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <script src="layout.js"></script>
+  <script src="theme.js"></script>
   <title>中国近现代设计文献中心 · MCDA</title>
   <style>
     :root {
@@ -37,12 +40,11 @@
       iframe { transition-duration: 1ms; }
     }
     /* 旋转屏幕时，先移除覆盖层的布局，避免 Safari 拦截书架的原生滚动。 */
-    @media (max-width: 760px) {
-      #introduction { display: none; }
-    }
+    html[data-layout="mobile"] #introduction { display: none; }
   </style>
-  <script defer src="portal.js?v=shelf-entry"></script>
+  <script defer src="portal.js?v=layout1"></script>
   <link rel="stylesheet" href="focus.css">
+  <link rel="stylesheet" href="theme.css">
 </head>
 <body>
   <iframe id="sphere" class="active" title="球形馆藏" src="sphere/index.html"></iframe>

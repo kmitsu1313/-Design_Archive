@@ -2,13 +2,17 @@
 #app { line-break: strict; word-break: normal; }
 .detail-text7 p, .detail-meta7 h1, .detail-meta7 dd { text-wrap: pretty; }
 .book-sources11 { padding-inline-start: 1.25em; line-height: 2; }
-.shelf-space7 { touch-action: pan-y; cursor: grab; }
+.shelf-space7, .orbit8 { touch-action: pan-y pinch-zoom; }
+.shelf-space7 { cursor: grab; }
 .shelf-space7.dragging11, .shelf-space7.dragging11 button { cursor: grabbing; user-select: none; }
-.shelf9 .shelf-item7 { transform: translateX(calc(-50% + var(--slot9)*var(--step9) + var(--drag11, 0px))) rotateY(var(--turn9)) rotateZ(var(--roll9)) scale(var(--scale9)) !important; }
 .shelf9 .shelf-item7 .model8 { transition: transform .25s ease, filter .25s ease; transform-origin: center bottom; }
-.shelf9 .shelf-item7:is(:hover,:focus-visible) { z-index: 45 !important; opacity: 1 !important; }
-.shelf9 .shelf-item7:is(:hover,:focus-visible) .model8 { transform: translateY(-8px) scale(1.08); }
-.shelf9 .dragging11 .shelf-item7 { transition: none; }
+@media (hover:hover) {
+  .shelf9 .shelf-item7:hover { z-index: 45 !important; opacity: 1 !important; }
+  .shelf9 .shelf-item7:hover .model8 { transform: translateY(-8px) scale(1.08); }
+}
+.shelf9 .shelf-item7:focus-visible { z-index: 45 !important; opacity: 1 !important; }
+.shelf9 .shelf-item7:focus-visible .model8 { transform: translateY(-8px) scale(1.08); }
+.shelf9 .dragging11 .shelf-item7, .shelf9 .dragging11 .book-edge-light { transition: none; }
 .shelf9 .dragging11 .shelf-item7 .model8 { transform: none; }
 
 /* Shared camera and depth ordering for the complete book flow. */

@@ -1,0 +1,51 @@
+/* Keep the gallery photographs, covers and sheets of paper in their original colours. */
+/* The rotating field is transparent so it follows the body's animated background. */
+:root.theme-changing body::before,
+:root.theme-changing :is(#detail, #sphere-search, #sphere-search input, #sphere-search button) {
+  transition: var(--theme-colors);
+}
+:root.theme-changing :is(.sphere-brand, #detailCopy, #detailType, #original, #close) {
+  transition: var(--theme-ink);
+}
+:root.theme-changing :is(#back, #archiveNext) { transition: var(--theme-ink), var(--theme-surface); }
+:root.theme-changing .placeholder { transition: var(--theme-surface); }
+:root[data-theme="dark"] .sphere-brand { color: var(--ui-text); }
+:root[data-theme="dark"] .placeholder { background: var(--ui-panel); }
+:root[data-theme="dark"] :is(#back, #archiveNext, .drc-calibration-text) { color: var(--ui-text); }
+:root[data-theme="dark"] :is(#back, #archiveNext):hover { background: var(--ui-glass); }
+:root[data-theme="dark"] :is(#detail, #sphere-search) {
+  background: var(--ui-glass);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+  box-shadow: 0 10px 40px var(--ui-shadow);
+}
+:root[data-theme="dark"] #detailMedia img { mix-blend-mode: normal; }
+:root[data-theme="dark"] #detailCopy { color: var(--ui-copy); }
+:root[data-theme="dark"] #detail :is(#detailType, #original, #close) { color: var(--ui-muted); }
+:root[data-theme="dark"] #sphere-search::backdrop { background: #0008; }
+:root[data-theme="dark"] #sphere-search :is(input,button) { color: var(--ui-text); border-color: var(--ui-rule); }
+:root[data-layout="mobile"][data-theme="dark"] body::before { background: var(--ui-page); border-color: var(--ui-line); }
+:root[data-layout="mobile"][data-theme="dark"] .drc-navigation.invert-ui :is(.category-strip, .category-strip .nav-label) {
+  background: var(--ui-panel);
+  box-shadow: 0 3px 12px var(--ui-shadow);
+}
+
+/* The optional Leap controls are mounted after the page loads. */
+:root[data-theme="dark"] :is(.leap-dock, .leap-target, .leap-lens) {
+  background: var(--ui-glass);
+  border-color: var(--ui-rule);
+  color: var(--ui-text);
+}
+:root[data-theme="dark"] .leap-dock :is(button, select, .leap-guide, .leap-pad, .leap-axis) {
+  background-color: var(--ui-raised);
+  color: var(--ui-text);
+  border-color: var(--ui-rule);
+}
+:root[data-theme="dark"] .leap-dock :is(button:hover, button[aria-pressed="true"], .leap-axis i) {
+  background: var(--ui-text);
+  color: var(--ui-page);
+}
+:root[data-theme="dark"] .leap-dock :is(.leap-status, .leap-sensitivity, .leap-directions, .leap-help, .leap-steering, .leap-mount) {
+  color: var(--ui-copy);
+  border-color: var(--ui-line);
+}

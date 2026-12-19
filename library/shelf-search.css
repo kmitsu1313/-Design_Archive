@@ -11,13 +11,26 @@ dialog.cross-search9{inset:0 0 0 auto!important;width:52vw!important;max-width:8
 body.detail-mode9 .site-header{background:transparent!important}.detail7:before{content:"";position:absolute;inset:0;background:#fff;pointer-events:none;animation:white-out9 1.2s var(--ease7) forwards}.detail7>div,.detail7>section{position:relative}.detail7>.detail-top9{position:absolute}@keyframes white-out9{from{opacity:1}to{opacity:0}}
 body.detail-mode9 .search-trigger7{background:#0000000c!important;mix-blend-mode:multiply}.detail7 .room9{opacity:.75}
 
-.shelf9.dragging .shelf-item7{transition-duration:0s!important}
 .shelf9 .shelf-item7.shelf-wrap{transition:none!important}
 
 .shelf9 .shelf-item7.shelf-offscreen{visibility:hidden;opacity:0!important;transition:none!important}
 
 /* Render new shelves in place. Only a visit from the sphere starts at the centre. */
 .shelf9:not(.shelf-placed) .shelf-item7,
-.shelf9.shelf-resizing .shelf-item7,
+.shelf9.books-resizing .shelf-item7,
+.shelf9.books-resizing .book-edge-light,
 .shelf9.shelf-gather .shelf-item7{transition:none!important}
 .shelf9.shelf-gather .shelf-item7{transform:translateX(-50%)!important}
+
+/* Viewport changes move the cards and year marks without a book-selection transition. */
+.books-resizing .orbit8 .orbit-card8,
+.books-resizing .orbit8 .wheel-year8{transition:none}
+
+/* A wide foldable display can have considerably less height than a laptop. */
+@media (min-width:761px) and (max-height:758px) {
+  .shelf7.shelf9 { min-height:390px; }
+  .shelf9 .shelf-space7 { height:calc(100% - 125px); }
+  .shelf9 .shelf-item7 { height:min(67%, 21vw)!important; }
+  .shelf9 .shelf-caption7 { height:125px; padding-top:10px; }
+  body.library-reference23 .library7 .orbit8 { min-height:390px; }
+}

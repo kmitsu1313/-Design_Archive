@@ -24,10 +24,18 @@ window.archiveBootPending = true;
 window.finishArchiveBoot25 = function () {
   if (!window.archiveBootPending) return;
   window.archiveBootPending = false;
+  const root = document.documentElement;
+  if (window.catalogResize) root.classList.add('books-resizing');
   try {
     render7();
   } finally {
-    document.documentElement.classList.remove('archive-boot25');
+    if (window.catalogResize) {
+      // Commit the restored book and year positions before enabling navigation transitions.
+      void root.offsetWidth;
+      root.classList.remove('books-resizing');
+      delete window.catalogResize;
+    }
+    root.classList.remove('archive-boot25');
   }
   parent.postMessage({type:'drc:library-ready'}, '*');
 };

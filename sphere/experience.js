@@ -27,9 +27,9 @@ let mode='intro',selected=null,yaw=-.8,pitch=-.1,last=0,start=0,transition=0,fro
 let gestureUntil=0,sphereZoom=1,gestureEnabled=false;
 // Camera distance in sphere radii. Use the same projection for drawing and hand targeting.
 const cameraDistance=width=>width<650?2.05:3.15;
-const phoneLayout=matchMedia('(max-width: 760px)');
+const pageLayout=window.MCDALayout;
 function setSphereZoom(value){
- const min=phoneLayout.matches ? .65 : .75;
+ const min=pageLayout.mobile ? .65 : .75;
  sphereZoom=Math.max(min,Math.min(1.45,value));
  wake();
 }
@@ -159,7 +159,7 @@ function updateRemoteContext(){const context=dialog.open?'detail':mode;if(remote
 window.addEventListener('drc:sphere-device-button',()=>{if(mode==='sphere'&&!dialog.open)window.dispatchEvent(new Event('drc:sphere-calibrate-request'));});
 window.addEventListener('drc:sphere-disconnected',()=>{remote.active=false;remote.lastAttitude=null;});
 window.addEventListener('pointermove',e=>{
- if(e.pointerType==='touch'&&phoneLayout.matches)return;
+ if(e.pointerType==='touch')return;
  pointerX=(e.clientX/space.clientWidth-.5)*2;
  pointerY=(e.clientY/space.clientHeight-.5)*2;
 });
@@ -180,7 +180,8 @@ function startDrag(id,x,y){
 }
 space.addEventListener('pointerdown',e=>{
  if(e.button!==0||mode==='intro'||(!e.isPrimary&&!touches.size))return;
- if(e.pointerType==='touch'&&phoneLayout.matches&&mode==='sphere'&&!dialog.open){
+ // A wide tablet can use desktop navigation and still send real touch contacts.
+ if(e.pointerType==='touch'&&mode==='sphere'&&!dialog.open){
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touches.size>1){
    // Keep ordinary taps on their tiles. Once pinching, neither finger may open a tile.
@@ -240,7 +241,7 @@ function releasePointer(e){
 window.addEventListener('pointerup',releasePointer);
 window.addEventListener('pointercancel',releasePointer);
 window.addEventListener('blur',endDrag);
-phoneLayout.addEventListener('change',endDrag);
+pageLayout.addEventListener('change',endDrag);
 const groups=Object.fromEntries(Object.keys(data).map(type=>[type,items.filter(item=>item.type===type)]));
 const portal=$('#archiveNext'),ax=Math.sin(40*Math.PI/180),ay=Math.cos(40*Math.PI/180);
 function tiltPoint(q,ct,st){

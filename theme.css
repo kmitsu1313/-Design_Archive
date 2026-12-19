@@ -1,0 +1,130 @@
+/* Shared by the portal and its standalone pages. Light retains the original book palettes. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ui-page: #111214;
+  --ui-panel: #1c1e21;
+  --ui-raised: #292c30;
+  --ui-text: #f3f3f2;
+  --ui-copy: #d2d4d6;
+  --ui-muted: #acb0b5;
+  --ui-line: #3b3e42;
+  --ui-rule: #60656b;
+  --ui-glass: rgb(26 28 31 / 94%);
+  --ui-shadow: #0007;
+  background-color: var(--ui-page);
+  color: var(--ui-text);
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] body > iframe {
+  background-color: var(--ui-page);
+  color: var(--ui-text);
+}
+
+.theme-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.theme-toggle svg { display: block; width: 26px; height: 26px; pointer-events: none; }
+.theme-toggle:focus-visible { box-shadow: inset 0 0 0 1px currentColor; border-radius: 50%; }
+.theme-label {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translate(-50%, -4px);
+  opacity: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.theme-label::before {
+  content: "";
+  position: absolute;
+  width: 23px;
+  height: 1px;
+  background: currentColor;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%);
+}
+@media (hover: hover) {
+  .theme-toggle:hover .theme-label { opacity: 1; transform: translate(-50%, 0); }
+}
+.theme-toggle:focus-visible .theme-label { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle svg { transition: transform .3s cubic-bezier(.22,1,.36,1); }
+  .theme-label { transition: opacity .2s, transform .2s; }
+}
+
+/* Animate paint only. Books and the rotating collection stay live during the switch. */
+:root.theme-changing {
+  /* Cross the low-contrast midpoint quickly, in step with the background. */
+  --theme-ink-timing: var(--theme-duration) cubic-bezier(.85,0,.15,1);
+  --theme-ink: color var(--theme-ink-timing);
+  --theme-surface: background-color var(--theme-duration) ease-in-out;
+  --theme-rule: border-color var(--theme-duration) ease-in-out;
+  --theme-colors: var(--theme-surface), var(--theme-ink), var(--theme-rule);
+}
+:root.theme-changing,
+:root.theme-changing body,
+:root.theme-changing :is(.drc-navigation, .layout-picker, #hongqi-reader-overlay),
+:root.theme-changing .theme-toggle:not(.drc-navigation > button, .site-header > button, .hk-topline > button) {
+  transition: var(--theme-colors);
+}
+/* Inherit the bar's animated color. A second transition on a button restarts on hover. */
+:is(.drc-navigation, .layout-picker) > button { transition: none; }
+/* Ignore brief passes across adjacent controls on the way out of the theme toggle. */
+:root.theme-changing .drc-navigation button:hover:not(:focus-visible) .nav-label {
+  transition-delay: .1s;
+}
+:root.theme-changing .site-header {
+  transition: opacity .5s, var(--theme-colors);
+}
+:root.theme-changing input::placeholder { transition: var(--theme-ink); }
+:root[data-theme="dark"] .theme-toggle svg { transform: rotate(180deg); }
+
+/* Both navigation bars use the same anchor. Keep four separate hit areas on narrow screens. */
+@media (max-width: 420px) {
+  body > .drc-navigation.invert-ui { gap: 0 !important; }
+  body > .drc-navigation.invert-ui > button svg { width: 25px !important; height: 25px !important; }
+  .sphere-brand { max-width: calc(90vw - 170px); }
+}
+@media (min-width: 801px) and (max-width: 920px) {
+  body > .drc-navigation { gap: 8px !important; }
+  .drc-navigation .category-strip, .layout-picker, .layout-options { gap: 6px; }
+}
+
+:root[data-theme="dark"] .drc-navigation,
+:root[data-theme="dark"] .layout-picker { color: var(--ui-text); }
+:root[data-theme="dark"] .layout-options button { color: var(--ui-muted); }
+:root[data-theme="dark"] .layout-options :is(.selected, button:hover) { color: var(--ui-text); }
+:root[data-theme="dark"] :is(button, a, input, select) { -webkit-tap-highlight-color: transparent; }
+:root[data-theme="dark"] input::placeholder { color: var(--ui-muted); opacity: 1; }
+
+/* Both readers use the same overlay. The original page images stay untouched. */
+#hongqi-reader-overlay .hk-topline { align-items: center; }
+#hongqi-reader-overlay .hk-topline .hk-reader-title { margin-left: auto; margin-right: 12px; }
+#hongqi-reader-overlay .theme-toggle .theme-label { display: block; }
+:root[data-theme="dark"] #hongqi-reader-overlay {
+  --hk-bg: var(--ui-page) !important;
+  --hk-ink: var(--ui-text) !important;
+}
+:root[data-theme="dark"] #hongqi-reader-overlay .hk-zoom {
+  background: var(--ui-panel);
+  color: var(--ui-text);
+}
+:root[data-theme="dark"] #hongqi-reader-overlay .hk-zoom::backdrop { background: #000c; }
+/* Navigation arrows can sit directly over white paper on a phone. */
+:root[data-layout="mobile"][data-theme="dark"] #hongqi-reader-overlay .hk-page svg {
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
+}

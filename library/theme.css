@@ -1,0 +1,95 @@
+:root.theme-changing .site-header::after,
+:root.theme-changing :is(.brand7, #center-introduction, .shelf7:not(.departing10), .shelf-title7 h1,
+  .shelf-actions7 button, .library7, .detail7, .desk7, .center7, .footer7, .wheel-circle8, .orbit-controls8,
+  .orbit-controls8 button, #orbit-info8, #orbit-info8 small, #orbit-info8 p) {
+  transition: var(--theme-colors);
+}
+/* The detail renderer sets the paper and ink of each volume inline. Keep those
+   values intact so changing back to light restores that book without a render. */
+:root[data-theme="dark"] body.detail-mode9 {
+  --detail-bg9: var(--ui-page) !important;
+  --detail-ink9: var(--ui-text) !important;
+}
+:root[data-theme="dark"] .detail7 {
+  --paper7: var(--ui-page) !important;
+  --ink7: var(--ui-text) !important;
+}
+:root[data-theme="dark"] :is(body, .site-header, .shelf7:not(.departing10), .library7, .library-toolbar7, .desk7, .center7, .footer7) {
+  background: var(--ui-page) !important;
+  color: var(--ui-copy) !important;
+  border-color: var(--ui-line);
+}
+:root[data-theme="dark"] .site-header .brand7 { color: var(--ui-text) !important; }
+:root[data-theme="dark"] .site-header::after { background: var(--ui-line); }
+:root[data-theme="dark"] :is(.shelf-title7 h1, .shelf-actions7 button, .flat-grid8 h2, .center-heading7) {
+  color: var(--ui-text);
+}
+:root[data-theme="dark"] .shelf-actions7 > a {
+  background: var(--ui-text) !important;
+  color: var(--ui-page) !important;
+  border-color: var(--ui-text) !important;
+}
+:root[data-theme="dark"] .shelf-actions7 > a:hover {
+  background: transparent !important;
+  color: var(--ui-text) !important;
+}
+:root[data-theme="dark"] .shelf-markers7 button::after { background: var(--ui-rule); }
+:root[data-theme="dark"] .shelf-markers7 button.active::after { background: var(--ui-text); }
+:root[data-theme="dark"] .shelf-item7 .model8 { filter: drop-shadow(9px 12px 8px var(--ui-shadow)) !important; }
+:root[data-theme="dark"] .room-floor9 {
+  background: linear-gradient(165deg, transparent 40%, #ffffff03 40%, #ffffff06 70%, transparent 70%);
+}
+:root[data-theme="dark"] .detail-text7.book-detail-content .book-section { border-color: var(--ui-line); }
+:root[data-theme="dark"] .reader-avatar:not(.face-avatar) { background: var(--ui-raised); color: var(--ui-copy); }
+:root[data-theme="dark"] :is(.library-card7 p, .desk7 header p, .desk7 .library-card7 > button,
+  .flat-grid8 p, .list-row8, .preview-copy8 p, .row-meta22, .wheel-year8, .orbit-controls8,
+  .orbit-card8 > span:last-child, #orbit-info8 small, #orbit-info8 p) { color: var(--ui-muted); }
+:root[data-theme="dark"] :is(.wheel-circle8, .list-row8, .preview-copy8 > a, #orbit-info8) {
+  border-color: var(--ui-line);
+}
+:root[data-theme="dark"] :is(.list-row8.active, .list-row8:hover, .wheel-year8.active, .wheel-year8:hover) {
+  color: var(--ui-text);
+}
+:root[data-theme="dark"] .list-picture8 { background: transparent; }
+:root[data-theme="dark"] :is(.orbit-controls8 button, #orbit-info8) {
+  color: var(--ui-copy);
+  background: rgb(17 18 20 / 92%);
+}
+/* A mask lets the corner shading follow the page colour throughout the switch. */
+.orbit8 .orbit-flow8::after {
+  --corner-mask: linear-gradient(to top right, rgb(0 0 0 / 95%), transparent 36%, transparent 65%, rgb(0 0 0 / 87%));
+  background: white;
+  -webkit-mask-image: var(--corner-mask);
+  mask-image: var(--corner-mask);
+}
+:root[data-theme="dark"] .orbit8 .orbit-flow8::after { background: var(--ui-page); }
+:root.theme-changing .orbit8 .orbit-flow8::after { transition: var(--theme-colors); }
+
+/* About, search and saved positions. */
+#center-introduction > .theme-toggle {
+  position: absolute;
+  z-index: 5;
+  top: 28px;
+  right: calc(3.1% + 56px);
+}
+:root[data-theme="dark"] #center-introduction { background: var(--ui-page); color: var(--ui-copy); }
+:root[data-theme="dark"] #center-introduction .introduction-close { color: var(--ui-text); }
+:root[data-theme="dark"] .center-row7::before { background: var(--ui-line); }
+:root[data-theme="dark"] :is(#search-dialog, #save-dialog) {
+  background: var(--ui-glass) !important;
+  color: var(--ui-copy) !important;
+  box-shadow: -12px 0 60px var(--ui-shadow);
+}
+:root[data-theme="dark"] :is(#search-dialog, #save-dialog)::backdrop { background: #0008; }
+:root[data-theme="dark"] :is(#search-dialog, #save-dialog) :is(input, textarea, select, button, h2, strong) {
+  color: var(--ui-text);
+}
+:root[data-theme="dark"] :is(.cross-inner9 > p, .cross-filters9 label, .cross-summary9, #cross-results9 p) {
+  color: var(--ui-muted);
+}
+:root[data-theme="dark"] :is(.cross-query9, .cross-filters9 select, #cross-results9 > a) {
+  color: var(--ui-copy);
+  border-color: var(--ui-line);
+}
+:root[data-theme="dark"] :is(.cross-filters9 option, #save-dialog textarea) { background: var(--ui-panel); }
+:root[data-theme="dark"] #toast { background: var(--ui-text); color: var(--ui-page); }

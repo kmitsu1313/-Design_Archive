@@ -37,6 +37,15 @@ function installSearchExit(dialog, shelf) {
 let dismissSearch;
 if(isLibrary){
   dismissSearch=installSearchExit(document.querySelector('#search-dialog'),true);
+  // A wide touch screen uses the desktop toolbar but cannot rely on hover.
+  function setPickerOpen(picker, open) {
+    picker.classList.toggle('tap-open', open);
+    picker.querySelector('[data-action="arrange"]').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('pointerdown', event => {
+    const picker = document.querySelector('.layout-picker.tap-open');
+    if (picker && !picker.contains(event.target)) setPickerOpen(picker, false);
+  });
 let introductionObserver=null,returnToSphere=false,introductionTrigger=null;
 let centerVisit=history.state?.centerVisit || null;
 window.addEventListener('popstate', () => {
@@ -52,6 +61,7 @@ window.openCenterIntroduction=function(fromSphere=false){
  returnToSphere=fromSphere;introductionTrigger=document.activeElement;
  let panel=document.querySelector('#center-introduction');
  if(!panel){panel=document.createElement('dialog');panel.id='center-introduction';panel.setAttribute('aria-label','关于文献中心');panel.innerHTML='<button class="introduction-close" type="button" aria-label="关闭介绍">×</button><div class="introduction-scroll">'+introductionMarkup()+document.querySelector('footer').innerHTML+'</div>';document.body.append(panel);
+ window.MCDATheme?.mount(panel);
  // Only converging edges need extra room, up to the shorter spine's top.
  let previousSpine;
  const spines = panel.querySelectorAll('.sculpture-book7');
@@ -174,16 +184,37 @@ libraryRuntime.onBind(function bindNavigation() {
      openCenterIntroduction(visit.fromSphere);
    }
  }
- const navigation=document.querySelector('.site-header > .drc-navigation');if(navigation)document.body.append(navigation);document.body.classList.toggle('shelf-home-only',current==='home');const mode=current==='home'?'shelf':libraryMode7;document.querySelectorAll('.layout-picker [data-action]').forEach(b=>b.classList.toggle('selected',b.dataset.action===mode));
+ const navigation=document.querySelector('.site-header > .drc-navigation');
+ if(navigation){
+   document.body.append(navigation);
+   window.MCDATheme?.mount(navigation);
+   // The two expanded menus would compete for the same space on a narrow desktop.
+   const picker=document.querySelector('.layout-picker');
+   const makeRoom=()=>{
+     if(innerWidth>1120||!navigation.classList.contains('collection-open'))return;
+     navigation.classList.remove('collection-open');
+     navigation.querySelector('[data-action="collection"]').setAttribute('aria-expanded','false');
+   };
+   picker?.addEventListener('pointerenter',makeRoom);
+   picker?.addEventListener('focusin',makeRoom);
+   picker?.querySelector('[data-action="arrange"]').addEventListener('click', event => {
+     if (event.pointerType === 'touch' || !matchMedia('(hover: hover)').matches) {
+       setPickerOpen(picker, !picker.classList.contains('tap-open'));
+     }
+   });
+ }
+ document.body.classList.toggle('shelf-home-only',current==='home');
+ const mode=current==='home'?'shelf':libraryMode7;
+ document.querySelectorAll('.layout-picker [data-action]').forEach(b=>b.classList.toggle('selected',b.dataset.action===mode));
 }, () => document.querySelector('body > .drc-navigation')?.remove());
-window.addEventListener('message',e=>{if(e.source!==parent)return;if(e.data?.type==='drc:introduction-hidden'){returnToSphere=false;document.querySelector('#center-introduction')?.close();return;}if(e.data?.type!=='drc:route')return;if(e.data.about){openCenterIntroduction(!!e.data.fromSphere);requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({type:'drc:introduction-ready',requestId:e.data.requestId},'*')));return;}query=e.data.query||'';libraryMode7='timeline';if(query){location.hash='search';if(current==='search')render7();}else if(e.data.fromSphere){openShelfFromSphere();}else{location.hash='home';}});}else{document.querySelector('.sphere-menu')?.remove();document.body.insertAdjacentHTML('beforeend',right());document.querySelector('.sphere-brand').addEventListener('click',e=>{e.preventDefault();parent.postMessage({type:'drc:open-library',about:true},'*');});}
+window.addEventListener('message',e=>{if(e.source!==parent)return;if(e.data?.type==='drc:introduction-hidden'){returnToSphere=false;document.querySelector('#center-introduction')?.close();return;}if(e.data?.type!=='drc:route')return;if(e.data.about){openCenterIntroduction(!!e.data.fromSphere);requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({type:'drc:introduction-ready',requestId:e.data.requestId},'*')));return;}query=e.data.query||'';libraryMode7='timeline';if(query){location.hash='search';if(current==='search')render7();}else if(e.data.fromSphere){openShelfFromSphere();}else{location.hash='home';}});}else{document.querySelector('.sphere-menu')?.remove();document.body.insertAdjacentHTML('beforeend',right());window.MCDATheme?.mount(document.querySelector('body > .drc-navigation'));document.querySelector('.sphere-brand').addEventListener('click',e=>{e.preventDefault();parent.postMessage({type:'drc:open-library',about:true},'*');});}
 
 // Use outer window pixels: the library reserves a scrollbar gutter, the sphere does not.
 let sharedViewportWidth=0;
 function positionSharedNavigation(width){const value=Number(width)||sharedViewportWidth||window.innerWidth;if(!Number.isFinite(value))return;sharedViewportWidth=value;document.documentElement.style.setProperty('--drc-nav-right-edge',(value*(value<=600?.95:.969))+'px');}
 positionSharedNavigation(window.innerWidth);
 window.addEventListener('message',event=>{if(event.source===parent&&event.data?.type==='drc:viewport'){positionSharedNavigation(event.data.width);}});
-window.addEventListener('resize',()=>positionSharedNavigation(sharedViewportWidth||window.innerWidth));
+window.addEventListener('resize',()=>positionSharedNavigation(parent===window?window.innerWidth:sharedViewportWidth));
 if(parent!==window)parent.postMessage({type:'drc:viewport-request'},'*');
 function openBooks(q){if(isLibrary){query=q||'';location.hash=q?'search':'home';render7();}else{window.dispatchEvent(new CustomEvent('drc:request-library',{detail:q}));}}
 document.addEventListener('click',e=>{if(isLibrary&&e.target.closest('.brand7')){e.preventDefault();openCenterIntroduction();return;}const category=e.target.closest('.drc-navigation [data-category]');if(category){if(category.dataset.category==='books')openBooks();else if(isLibrary)parent.postMessage({type:'drc:open-sphere',category:category.dataset.category},'*');else window.dispatchEvent(new CustomEvent('drc:select-category',{detail:category.dataset.category}));return;}const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;if(a==='collection'){const nav=b.closest('.drc-navigation'),on=nav.classList.toggle('collection-open');b.setAttribute('aria-expanded',on);return;}if(a==='planet'){if(isLibrary&&parent===window){location.href='../index.html';return;}if(isLibrary)parent.postMessage({type:'drc:open-sphere'},'*');else window.dispatchEvent(new Event('drc:portal-reset'));return;}if(a==='search'){if(isLibrary){openSearch();return;}let box=document.querySelector('#sphere-search');if(!box){box=document.createElement('dialog');box.id='sphere-search';box.innerHTML='<form><input name="query" aria-label="搜索资料" placeholder="搜索书名、作者、关键词"><button type="submit">搜索</button><button type="button" data-dismiss>×</button></form>';document.body.append(box);box.querySelector('[data-dismiss]').onclick=installSearchExit(box, false);box.querySelector('form').onsubmit=e=>{e.preventDefault();const q=box.querySelector('input').value.trim();box.close();openBooks(q);};}box.showModal();box.querySelector('input').focus();return;}if(isLibrary&&['shelf','timeline','grid','list'].includes(a)){if(a==='shelf'){location.hash='home';if(current==='home')render7();}else{libraryMode7=a;location.hash='search';if(current==='search')render7();}return;}});

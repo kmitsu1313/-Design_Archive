@@ -46,7 +46,7 @@ function openShelfFromSphere(){
   window.scrollTo({top:0,behavior:'instant'});
   const shelf=document.querySelector('#app .shelf9');
   if(!shelf||reduced())return;
-  shelf.classList.remove('shelf-resizing');
+  shelf.classList.remove('books-resizing');
   shelf.classList.add('shelf-gather');
   void shelf.offsetWidth;
   shelf.classList.remove('shelf-gather');
@@ -68,11 +68,20 @@ libraryRuntime.onBind(function bindShelfWheel(){
 },()=>document.removeEventListener('wheel',onShelfWheel));
 
 libraryRuntime.onBind(function bindShelfAndOrbit() {
-$$('#app .shelf-item7').forEach(el=>{shelfPose9(el,slot9(+el.dataset.index9));const c=el.querySelector('canvas');c.dataset.angle='.12';mesh8(c,doc(c.dataset.model8));});drawDetailAngle9();const meta=$('.detail-meta7');if(meta){meta.classList.add('reveal7');observer7.observe(meta);}const shelf=$('.shelf-space7');if(shelf){let tsx=0,tsy=0,tActive=false,tSwipe=false;const sec=shelf.closest('.shelf9');
+  $$('#app .shelf-item7').forEach(el=>{
+    shelfPose9(el,slot9(+el.dataset.index9));
+    const canvas=el.querySelector('canvas');
+    canvas.dataset.angle='.12';
+    mesh8(canvas,doc(canvas.dataset.model8));
+  });
+  drawDetailAngle9();
+  const meta=$('.detail-meta7');
+  if(meta){meta.classList.add('reveal7');observer7.observe(meta);}
+  const sec=$('#app .shelf9');
+  if(!sec)return;
   // Commit the final transforms before enabling ordinary book-to-book transitions.
   void sec.offsetWidth;
   sec.classList.add('shelf-placed');
-  shelf.addEventListener('touchstart',e=>{const t=e.changedTouches[0];tsx=t.clientX;tsy=t.clientY;tActive=true;tSwipe=false;},{passive:true});shelf.addEventListener('touchmove',e=>{if(!tActive)return;const t=e.changedTouches[0],dx=t.clientX-tsx,dy=t.clientY-tsy;if(!tSwipe&&Math.abs(dx)>14&&Math.abs(dx)>Math.abs(dy)*1.3){tSwipe=true;sec?.classList.add('dragging');}if(tSwipe){e.preventDefault();sec?.style.setProperty('--drag9',(dx*.35)+'px');}},{passive:false});const tEnd=e=>{if(!tActive)return;tActive=false;if(!tSwipe)return;tSwipe=false;const t=e.changedTouches[0],dx=t.clientX-tsx;sec?.classList.remove('dragging');sec?.style.setProperty('--drag9','0px');if(Math.abs(dx)>48)moveShelf7(dx<0?1:-1);};shelf.addEventListener('touchend',tEnd,{passive:true});shelf.addEventListener('touchcancel',()=>{tActive=false;tSwipe=false;sec?.classList.remove('dragging');sec?.style.setProperty('--drag9','0px');},{passive:true});}
 });
 
 function syncDetailTheme() {

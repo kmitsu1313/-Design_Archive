@@ -56,11 +56,9 @@ html{overflow-y:scroll;scrollbar-gutter:stable}
 /* 手机端故事页：纵向滚动叙事，保留原版的下滑视差与悬浮入场（内容来自同一数据源） */
 #hq-mobile{display:none}
 .in-directory #hq-mobile{display:none!important}
-@media(max-width:760px){
-#viewport,#bottom,#nodes,#chapters,#start-hint,#next-section,#chapter-link,#info-card,#directory-return{display:none!important}
-#track{display:none!important}
-body:before{opacity:.27}
-#hq-mobile{display:block;padding:15vh 7% 22vh;background:#f7f6f2;min-height:100vh;color:#3c3a36;overflow-x:clip}
+html[data-layout="mobile"] :is(#viewport,#track,#bottom,#nodes,#chapters,#start-hint,#next-section,#chapter-link,#info-card,#directory-return){display:none!important}
+:where(html[data-layout="mobile"]) body:before{opacity:.27}
+:where(html[data-layout="mobile"]) #hq-mobile{display:block;padding:15vh 7% 22vh;background:#f7f6f2;min-height:100vh;color:#3c3a36;overflow-x:clip}
 .hqm-head p{margin:0;font-size:12px;color:#8c877f}
 .hqm-head h1{font-size:22px;font-weight:500;margin:8px 0 6px;color:#252321}
 .hqm-tip{color:#a09a90!important}
@@ -70,7 +68,7 @@ body:before{opacity:.27}
 .hqm-year{position:absolute;top:2vh;left:-3vw;z-index:0;font-family:Han,sans-serif;font-size:clamp(84px,26vw,128px);font-weight:700;line-height:.9;color:#cd4933;opacity:.18;pointer-events:none;will-change:transform}
 .hqm-scene>*:not(.hqm-year){position:relative;z-index:1}
 /* 悬浮入场：元素进入视口时浮起显现 */
-.hqm-float{opacity:0;transform:translateY(30px);transition:opacity .85s ease,transform .85s cubic-bezier(.22,1,.36,1)}
+.hqm-float{opacity:0;transform:translateY(30px);transition:opacity .85s ease,transform .85s cubic-bezier(.22,1,.36,1),var(--theme-colors,color 0s)}
 .hqm-float.on{opacity:1;transform:none}
 .hqm-kicker{font-size:11px;letter-spacing:2px;color:#c8462c;margin:0 0 8px}
 .hqm-scene h2{font-size:19px;font-weight:500;margin:0 0 14px;color:#252321}
@@ -86,13 +84,11 @@ body:before{opacity:.27}
 .hqm-prog-rail b{position:absolute;left:6%;top:-9px;width:26px;transform:translateX(-50%);transition:left .5s ease;color:#c8462c}
 .hqm-prog-rail b svg{display:block;width:100%;height:auto}
 .hqm-prog-idx{min-width:44px;text-align:right}
-}
-@media(max-width:760px) and (prefers-reduced-motion:reduce){
+@media(prefers-reduced-motion:reduce){
 .hqm-float{opacity:1;transform:none;transition:none}
 }
 
 /* 手机端叙事增强：排版随下滑变换 + 方框聚焦细节对比（还原桌面端体验） */
-@media(max-width:760px){
 /* 跨页绘图幕（08）：奶油底色，宽图随下滑横向平移浏览 */
 .hqm-scene.hqm-spread{background:#e8dbb2;margin-left:-7%;margin-right:-7%;padding-left:7%;padding-right:7%}
 .hqm-spread figure{background:transparent;padding:0;box-shadow:none}
@@ -119,8 +115,7 @@ body:before{opacity:.27}
 /* 引语幕（11）：红字大排版，灰字收尾 */
 .hqm-scene.hqm-quote>p{font-size:16px!important;color:#c8462c!important;font-weight:500;line-height:1.85}
 .hqm-scene.hqm-quote>p.hqm-note{color:#8c877f!important;font-weight:400;font-size:13.5px!important}
-}
-@media(max-width:760px) and (prefers-reduced-motion:reduce){
+@media(prefers-reduced-motion:reduce){
 .hqm-focuswrap>img{filter:brightness(.45)}
 .hqm-focuswrap .hqm-bright,.hqm-box{opacity:1}
 }
@@ -129,13 +124,11 @@ body:before{opacity:.27}
 html{scrollbar-width:none}
 ::-webkit-scrollbar{width:0!important;height:0!important}
 
-@media (max-width:760px) {
- .hqm-actions { display:flex; gap:12px; margin-top:18px }
- .hqm-actions button, #hq-mobile > button { min-height:44px; border:1px solid #b8b3aa; background:transparent; padding:0 14px; color:inherit }
- .hqm-enlarge { position:absolute; inset:0; z-index:2; background:none; border:0; color:transparent; cursor:zoom-in }
- .hqm-enlarge:focus-visible { outline:2px solid #b44a36; outline-offset:-2px }
-}
-@media (max-width:760px) and (prefers-reduced-motion:reduce) {
+.hqm-actions { display:flex; gap:12px; margin-top:18px }
+.hqm-actions button, #hq-mobile > button { min-height:44px; border:1px solid #b8b3aa; background:transparent; padding:0 14px; color:inherit }
+.hqm-enlarge { position:absolute; inset:0; z-index:2; background:none; border:0; color:transparent; cursor:zoom-in }
+.hqm-enlarge:focus-visible { outline:2px solid #b44a36; outline-offset:-2px }
+@media (prefers-reduced-motion:reduce) {
  #hq-mobile [data-plx], .hqm-panfig img { transform:none!important }
  .hqm-panfig img { width:100%!important }
  #hqm-progress * { transition:none }
