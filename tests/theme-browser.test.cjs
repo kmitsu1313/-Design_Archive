@@ -50,7 +50,7 @@ test('the palette animates independently of the live books and respects reduced 
       return [duration('.library7', 'background-color'), duration('.library7', 'color'),
         duration('.wheel-circle8', 'border-top-color'), duration('.theme-toggle svg', 'transform')];
     });
-    assert.deepEqual(durations, [800, 800, 800, 600]);
+    assert.deepEqual(durations, [650, 650, 650, 600]);
     assert.equal(await status.textContent(), before);
     await page.getByRole('button', {name:'下一本'}).click();
     assert.notEqual(await status.textContent(), before);
